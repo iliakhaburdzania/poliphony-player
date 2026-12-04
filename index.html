@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="ka">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Polyphony Player</title>
+<title>პოლიფონიის ფლეიერი</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Serif+Georgian:wght@500;700&display=swap">
 <style>
 html { -webkit-text-size-adjust: 100%; }
@@ -145,6 +145,8 @@ body.studio .user-only { display: none !important; }
 #lyText { font: inherit; font-family: var(--font-mono); font-size: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; }
 #nsTitle, #songTitle { font: inherit; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; flex: 1 1 200px; min-width: 0; }
 #nsBars, #nsTempo { font: inherit; width: 5.5em; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.expv { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.expv .lab { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .newsong { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 #projName { font: inherit; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; flex: 1 1 200px; min-width: 0; }
 #projList { max-width: min(320px, 60vw); }
@@ -236,98 +238,99 @@ body.studio .user-only { display: none !important; }
   .resx { font-size: 30px; padding: 6px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+:lang(ka) * { text-transform: none !important; }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div class="meta" id="appName">Polyphony player</div>
-    <h1 id="title">Loading the songs&hellip;</h1>
+    <div class="meta" id="appName">პოლიფონიის ფლეიერი</div>
+    <h1 id="title">სიმღერები იტვირთება&hellip;</h1>
     <div class="meta" id="subtitle"></div>
   </header>
 
-  <section class="panel library" aria-label="Songs">
-    <h2>Songs</h2>
+  <section class="panel library" aria-label="სიმღერები">
+    <h2>სიმღერები</h2>
     <div class="songlist" id="songList"></div>
-    <div class="actions studio-only"><span class="note" id="libFileInfo"></span><button class="small" type="button" id="libConnect" hidden>Open songs.json</button></div>
+    <div class="actions studio-only"><span class="note" id="libFileInfo"></span><button class="small" type="button" id="libConnect" hidden>songs.json-ის გახსნა</button></div>
     <p class="msg" id="libMsg"></p>
   </section>
 
-  <section class="panel upload studio-only" aria-label="New song">
-    <h2>New song</h2>
+  <section class="panel upload studio-only" aria-label="ახალი სიმღერა">
+    <h2>ახალი სიმღერა</h2>
     <div class="newsong">
-      <p class="note">Start an empty song and draw the notes in, or sing them in with Record, in editing mode.</p>
+      <p class="note">დაიწყეთ ცარიელი სიმღერა და რედაქტირების რეჟიმში ჩახატეთ ნოტები, ან ჩაიმღერეთ ღილაკით „ჩაწერა“.</p>
       <div class="actions">
-        <input id="nsTitle" type="text" placeholder="Song title" autocomplete="off" aria-label="Song title">
-        <div class="ctl"><label for="nsVoices">Voices</label><select id="nsVoices">
-          <option value="Tenor I|Tenor II|Bass" selected>Tenor I, Tenor II, Bass</option>
-          <option value="Tenor I|Tenor II|Bass I|Bass II">Tenor I, Tenor II, Bass I, Bass II</option>
-          <option value="Tenor|Bass">Tenor, Bass</option>
-          <option value="Voice">One voice</option>
+        <input id="nsTitle" type="text" placeholder="სიმღერის სათაური" autocomplete="off" aria-label="სიმღერის სათაური">
+        <div class="ctl"><label for="nsVoices">ხმები</label><select id="nsVoices">
+          <option value="პირველი|მეორე|ბანი" selected>პირველი, მეორე, ბანი</option>
+          <option value="პირველი|მეორე|ბანი 1|ბანი 2">პირველი, მეორე, ბანი 1, ბანი 2</option>
+          <option value="პირველი|ბანი">პირველი, ბანი</option>
+          <option value="ხმა">ერთი ხმა</option>
         </select></div>
-        <div class="ctl"><label for="nsBeats">Beats per bar</label><select id="nsBeats"><option>2</option><option>3</option><option selected>4</option><option>6</option></select></div>
-        <div class="ctl"><label for="nsBars">Bars</label><input id="nsBars" type="number" min="1" max="200" value="16"></div>
-        <div class="ctl"><label for="nsTempo">Tempo</label><input id="nsTempo" type="number" min="40" max="160" value="72"></div>
-        <button class="primary" id="nsCreate" type="button">Create empty song</button>
+        <div class="ctl"><label for="nsBeats">წილი ტაქტში</label><select id="nsBeats"><option>2</option><option>3</option><option selected>4</option><option>6</option></select></div>
+        <div class="ctl"><label for="nsBars">ტაქტები</label><input id="nsBars" type="number" min="1" max="200" value="16"></div>
+        <div class="ctl"><label for="nsTempo">ტემპი</label><input id="nsTempo" type="number" min="40" max="160" value="72"></div>
+        <button class="primary" id="nsCreate" type="button">ცარიელი სიმღერის შექმნა</button>
       </div>
     </div>
-    <h2>Or read it from sheet music</h2>
-    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose score pictures or MusicXML">
-      <button class="small" id="pick" type="button">Choose file</button>
-      <span><strong>or drop it here.</strong> A picture of the notes, or a MusicXML file from notation software. Several files are read as consecutive pages.</span>
+    <h2>ან წაიკითხეთ ნოტებიდან</h2>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="აირჩიეთ ნოტების სურათები ან MusicXML">
+      <button class="small" id="pick" type="button">ფაილის არჩევა</button>
+      <span><strong>ან ჩააგდეთ აქ.</strong> ნოტების სურათი ან MusicXML ფაილი სანოტო პროგრამიდან. რამდენიმე ფაილი რიგრიგობით, გვერდებად იკითხება.</span>
       <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/tiff,image/bmp,image/svg+xml,.svg,.musicxml,.mxl,.xml" multiple hidden>
     </div>
     <ul class="files" id="fileList"></ul>
     <div class="actions">
-      <button class="primary" id="read" type="button" disabled>Read score</button>
-      <button class="small" id="stopRead" type="button" hidden>Stop</button>
+      <button class="primary" id="read" type="button" disabled>ნოტების წაკითხვა</button>
+      <button class="small" id="stopRead" type="button" hidden>შეჩერება</button>
     </div>
     <p class="msg" id="readMsg"></p>
     <ul class="issues" id="issues" hidden></ul>
     <div class="keyrow" id="keyRow" hidden>
-      <p class="note">Reading pictures uses Claude: outside the Claude app, paste an Anthropic API key (from platform.claude.com). It stays in this browser and is sent only to Anthropic. MusicXML files load without either.</p>
+      <p class="note">სურათებს Claude კითხულობს: Claude-ის აპის გარეთ ჩასვით Anthropic API გასაღები (platform.claude.com-დან). ის ამ ბრაუზერში რჩება და მხოლოდ Anthropic-ს ეგზავნება. MusicXML ფაილები ამის გარეშეც იტვირთება.</p>
       <div class="actions">
-        <input id="apiKey" type="password" placeholder="sk-ant-&hellip;" autocomplete="off" spellcheck="false" aria-label="Anthropic API key">
-        <select id="apiModel" aria-label="Model"><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-opus-5-5">Claude Opus 5.5 (more careful, slower)</option></select>
-        <button class="small" id="keySave" type="button">Save key</button>
-        <button class="small" id="keyForget" type="button" hidden>Forget key</button>
+        <input id="apiKey" type="password" placeholder="sk-ant-&hellip;" autocomplete="off" spellcheck="false" aria-label="Anthropic API გასაღები">
+        <select id="apiModel" aria-label="მოდელი"><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-opus-5-5">Claude Opus 5.5 (უფრო ზუსტი, ნელი)</option></select>
+        <button class="small" id="keySave" type="button">გასაღების შენახვა</button>
+        <button class="small" id="keyForget" type="button" hidden>გასაღების წაშლა</button>
       </div>
       <p class="msg" id="keySaved"></p>
     </div>
   </section>
 
-  <section class="panel sing" aria-label="Singing mode">
+  <section class="panel sing" aria-label="სიმღერის რეჟიმი">
     <div class="singhead">
-      <button class="small toggle" id="singOn" type="button" aria-pressed="false" style="--c: var(--accent)">Singing mode</button>
-      <div class="ctl"><label for="singPart">I sing</label><select id="singPart"></select></div>
-      <div class="ctl"><label for="singTol">Strictness</label>
-        <select id="singTol"><option value="75">Easy (&plusmn;75&cent;)</option><option value="50" selected>Normal (&plusmn;50&cent;)</option><option value="30">Strict (&plusmn;30&cent;)</option></select></div>
-      <label class="chk"><input type="checkbox" id="singOct" checked> Any octave</label>
-      <label class="chk" title="Tick this only when the music comes from speakers: the microphone then filters the music out, which also makes your pitch less exact. Leave it off with headphones."><input type="checkbox" id="singSpk"> Speakers (no headphones)</label>
-      <div class="ctl" title="Which microphone hears you: the phone's or computer's own, or the one on your headset"><label for="singMic">Microphone</label><select id="singMic"><option value="">Default</option></select></div>
-      <div class="ctl" title="If your line comes out to the right of the notes (late), move this to the right until it lines up; to the left if it comes out early. Remembered on this device."><label for="singAdj">Line timing</label><input id="singAdj" type="range" min="-200" max="500" step="10" value="0"><output id="singAdjOut">0 ms</output></div>
-      <label class="chk" title="Before playing, sound your part's next note and count in one bar, like Record in the studio"><input type="checkbox" id="singCount" checked> Starting note and count-in</label>
+      <button class="small toggle" id="singOn" type="button" aria-pressed="false" style="--c: var(--accent)">სიმღერის რეჟიმი</button>
+      <div class="ctl"><label for="singPart">ვმღერი</label><select id="singPart"></select></div>
+      <div class="ctl"><label for="singTol">სიმკაცრე</label>
+        <select id="singTol"><option value="75">მარტივი (&plusmn;75&cent;)</option><option value="50" selected>ჩვეულებრივი (&plusmn;50&cent;)</option><option value="30">მკაცრი (&plusmn;30&cent;)</option></select></div>
+      <label class="chk"><input type="checkbox" id="singOct" checked> ნებისმიერი ოქტავა</label>
+      <label class="chk" title="მონიშნეთ მხოლოდ მაშინ, როცა მუსიკა დინამიკებიდან ისმის: მიკროფონი მაშინ მუსიკას ფილტრავს, რაც თქვენს ტონს ნაკლებად ზუსტს ხდის. ყურსასმენით დატოვეთ გამორთული."><input type="checkbox" id="singSpk"> დინამიკები (ყურსასმენის გარეშე)</label>
+      <div class="ctl" title="რომელი მიკროფონი გისმენთ: ტელეფონის ან კომპიუტერის საკუთარი, თუ ყურსასმენისა"><label for="singMic">მიკროფონი</label><select id="singMic"><option value="">ნაგულისხმევი</option></select></div>
+      <div class="ctl" title="თუ თქვენი ხაზი ნოტებზე მარჯვნივ ჩანს (იგვიანებს), გადაწიეთ მარჯვნივ, სანამ არ გასწორდება; მარცხნივ, თუ ადრე ჩანს. ამ მოწყობილობაზე იმახსოვრება."><label for="singAdj">ხაზის დრო</label><input id="singAdj" type="range" min="-200" max="500" step="10" value="0"><output id="singAdjOut">0 მწ</output></div>
+      <label class="chk" title="დაკვრამდე ჟღერს თქვენი ხმის შემდეგი ნოტი და ერთი ტაქტის ათვლა, როგორც სტუდიაში ჩაწერისას"><input type="checkbox" id="singCount" checked> საწყისი ნოტი და ათვლა</label>
     </div>
     <div id="singBody" hidden>
       <div class="live" aria-live="off">
         <div class="liverow">
-        <div class="lv"><span class="lab">Note</span><b id="lvT">&ndash;</b></div>
-        <div class="lv"><span class="lab">You</span><b id="lvY">&ndash;</b></div>
+        <div class="lv"><span class="lab">ნოტი</span><b id="lvT">&ndash;</b></div>
+        <div class="lv"><span class="lab">თქვენ</span><b id="lvY">&ndash;</b></div>
         <div class="meterbox">
           <div class="meter" aria-hidden="true"><span class="zone"></span><span class="mid"></span><span class="dot none" id="lvDot" hidden></span></div>
           <div class="scale" aria-hidden="true"><span>&minus;100&cent;</span><span>0</span><span>+100&cent;</span></div>
         </div>
         </div>
-        <b class="lvs" id="lvS">Sing to see your pitch, or press Play (Space)</b>
+        <b class="lvs" id="lvS">იმღერეთ, რომ ნახოთ თქვენი ტონი, ან დააჭირეთ „დაკვრას“ (Space)</b>
       </div>
       <p class="note" id="pdInfo"></p>
-      <p class="note">Wear headphones so the microphone hears only you (without them, tick Speakers above). Your part is muted; switch on its Hear button to sing along with it. The line on your part shows your voice: green on pitch, amber close, red off.</p>
-      <div class="actions"><button class="small" id="singFinish" type="button">Finish and score</button><p class="msg" id="singMsg"></p></div>
+      <p class="note">გაიკეთეთ ყურსასმენი, რომ მიკროფონმა მხოლოდ თქვენ გაგიგონოთ (მის გარეშე ზემოთ მონიშნეთ „დინამიკები“). თქვენი ხმა დადუმებულია; მასთან ერთად სამღეროდ ჩართეთ მისი „მოსმენა“. ხაზი თქვენს ხმაზე თქვენს სიმღერას აჩვენებს: მწვანე — ზუსტად, ყვითელი — ახლოს, წითელი — აცდენილი.</p>
+      <div class="actions"><button class="small" id="singFinish" type="button">დასრულება და შეფასება</button><p class="msg" id="singMsg"></p></div>
     </div>
     <div class="respop" id="singResult" hidden role="dialog" aria-modal="true" aria-labelledby="rGrade">
       <canvas id="rConf" aria-hidden="true"></canvas>
       <div class="rescard">
-        <button class="resx" id="rClose" type="button" aria-label="Close">&times;</button>
+        <button class="resx" id="rClose" type="button" aria-label="დახურვა">&times;</button>
         <div class="ring">
           <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" id="rArc" cx="60" cy="60" r="52"/></svg>
           <div class="big"><span id="rScore">0</span><small>/100</small></div>
@@ -337,147 +340,148 @@ body.studio .user-only { display: none !important; }
         <p class="rbest" id="rBest"></p>
         <p class="note" id="rStats"></p>
         <div class="actions" id="rBars"></div>
-        <div class="actions"><button class="primary" id="rAgain" type="button">Sing again</button><button class="small" id="rClose2" type="button">Close</button></div>
+        <div class="actions"><button class="primary" id="rAgain" type="button">თავიდან მღერა</button><button class="small" id="rClose2" type="button">დახურვა</button></div>
       </div>
     </div>
   </section>
 
-  <section class="panel voices" id="voices" aria-label="Voices"></section>
+  <section class="panel voices" id="voices" aria-label="ხმები"></section>
 
-  <section class="panel editp studio-only" aria-label="Editing mode and projects">
+  <section class="panel editp studio-only" aria-label="რედაქტირების რეჟიმი და პროექტები">
     <div class="singhead">
-      <button class="small toggle" id="editOn" type="button" aria-pressed="false" style="--c: var(--accent)">Editing mode</button>
-      <input id="songTitle" type="text" autocomplete="off" aria-label="Song title" title="The song's title; change it here, then Save">
-      <button class="primary" id="songSave" type="button" title="Save this song into songs.json in the app folder (Ctrl+S)">Save</button>
-      <button class="small" id="pianoPdf" type="button" title="Download the song as sheet music, as a PDF ready to print: each tenor on its own line, the basses together (needs the internet the first time)">Export PDF</button>
-      <button class="small" id="pianoExport" type="button" title="Download the piano sheet music as a MusicXML file: open it in MuseScore or other notation software to change the notes">Export MusicXML</button>
+      <button class="small toggle" id="editOn" type="button" aria-pressed="false" style="--c: var(--accent)">რედაქტირების რეჟიმი</button>
+      <input id="songTitle" type="text" autocomplete="off" aria-label="სიმღერის სათაური" title="სიმღერის სათაური; შეცვალეთ აქ და შემდეგ შეინახეთ">
+      <button class="primary" id="songSave" type="button" title="სიმღერის შენახვა songs.json-ში აპის საქაღალდეში (Ctrl+S)">შენახვა</button>
+      <span class="expv" id="expVoices" title="რომელი ხმები შევიდეს PDF-ებში"></span>
+      <button class="small" id="linesPdf" type="button" title="სიმღერის ჩამოტვირთვა ფერადი ხაზების PDF-ად, თითო ხმაზე თითო, როგორც აპში: გვერდზე უფრო მაღლა — უფრო მაღალი ნოტი, ნოტებზე მათი სახელები, ქვემოთ სიტყვები. მათთვის, ვინც ნოტებს არ კითხულობს.">ხაზების PDF</button>
+      <button class="small" id="pianoPdf" type="button" title="სიმღერის ჩამოტვირთვა ნოტებად, დასაბეჭდი PDF-ით: თითო ხმა თავის ხაზზე, ბანები ერთად (პირველად ინტერნეტი სჭირდება)">ნოტების PDF</button>
       <p class="msg" id="projMsg"></p>
       <div hidden><select id="projList"></select><button id="projOpen" type="button"></button><button id="projDelete" type="button"></button></div>
     </div>
     <div id="editBody" class="editbody" hidden>
       <div class="edtools">
-        <div class="seg" role="group" aria-label="Tool">
-          <button class="small" type="button" data-tool="select" aria-pressed="true" title="Select, move and stretch notes (V)">Select</button>
-          <button class="small" type="button" data-tool="draw" aria-pressed="false" title="Draw new notes (D)">Draw</button>
-          <button class="small" type="button" data-tool="split" aria-pressed="false" title="Cut a note in two where you click (S)">Split</button>
+        <div class="seg" role="group" aria-label="ხელსაწყო">
+          <button class="small" type="button" data-tool="select" aria-pressed="true" title="ნოტების მონიშვნა, გადატანა და გაწელვა (V)">მონიშვნა</button>
+          <button class="small" type="button" data-tool="draw" aria-pressed="false" title="ახალი ნოტების ხატვა (D)">ხატვა</button>
+          <button class="small" type="button" data-tool="split" aria-pressed="false" title="ნოტის გაყოფა დაწკაპების ადგილას (S)">გაყოფა</button>
         </div>
-        <div class="ctl"><label for="edGrid">Grid</label>
-          <select id="edGrid"><option value="1">1 beat</option><option value="0.5" selected>1/2 beat</option><option value="0.25">1/4 beat</option><option value="0.125">1/8 beat</option><option value="0.0625">1/16 beat</option><option value="0.3333333">1/3 (triplet)</option><option value="0">Off</option></select></div>
-        <div class="seg" role="group" aria-label="Pitch">
-          <button class="small" type="button" id="edUp" title="Up a semitone (↑; Shift+↑ an octave)">&#9650; Pitch</button>
-          <button class="small" type="button" id="edDown" title="Down a semitone (↓; Shift+↓ an octave)">&#9660; Pitch</button>
+        <div class="ctl"><label for="edGrid">ბადე</label>
+          <select id="edGrid"><option value="1">1 წილი</option><option value="0.5" selected>1/2 წილი</option><option value="0.25">1/4 წილი</option><option value="0.125">1/8 წილი</option><option value="0.0625">1/16 წილი</option><option value="0.3333333">1/3 (ტრიოლი)</option><option value="0">გამორთული</option></select></div>
+        <div class="seg" role="group" aria-label="ტონი">
+          <button class="small" type="button" id="edUp" title="ნახევარი ტონით მაღლა (↑; Shift+↑ — ოქტავით)">&#9650; ტონი</button>
+          <button class="small" type="button" id="edDown" title="ნახევარი ტონით დაბლა (↓; Shift+↓ — ოქტავით)">&#9660; ტონი</button>
         </div>
-        <div class="seg" role="group" aria-label="Clipboard">
-          <button class="small" type="button" id="edCut" title="Cut (Ctrl+X)">Cut</button>
-          <button class="small" type="button" id="edCopy" title="Copy (Ctrl+C)">Copy</button>
-          <button class="small" type="button" id="edPaste" title="Paste at the playhead (Ctrl+V)">Paste</button>
-          <button class="small" type="button" id="edDel" title="Delete (Delete key)">Delete</button>
+        <div class="seg" role="group" aria-label="ბუფერი">
+          <button class="small" type="button" id="edCut" title="ამოჭრა (Ctrl+X)">ამოჭრა</button>
+          <button class="small" type="button" id="edCopy" title="კოპირება (Ctrl+C)">კოპირება</button>
+          <button class="small" type="button" id="edPaste" title="ჩასმა (Ctrl+V)">ჩასმა</button>
+          <button class="small" type="button" id="edDel" title="წაშლა (Delete)">წაშლა</button>
         </div>
-        <div class="seg" role="group" aria-label="History">
-          <button class="small" type="button" id="edUndo" title="Undo (Ctrl+Z)">Undo</button>
-          <button class="small" type="button" id="edRedo" title="Redo (Ctrl+Y)">Redo</button>
+        <div class="seg" role="group" aria-label="ისტორია">
+          <button class="small" type="button" id="edUndo" title="გაუქმება (Ctrl+Z)">გაუქმება</button>
+          <button class="small" type="button" id="edRedo" title="დაბრუნება (Ctrl+Y)">დაბრუნება</button>
         </div>
-        <div class="ctl" title="Move the whole song up or down by semitones (playback, piano roll and singing mode); double-click the number for the original key">
-          <label for="keyUp">Transpose</label>
-          <button class="small keybtn" id="keyDown" type="button" aria-label="Transpose down a semitone">&minus;</button>
+        <div class="ctl" title="მთელი სიმღერის აწევა ან დაწევა ნახევარტონებით (დაკვრა, ხედი და სიმღერის რეჟიმი); ორმაგი დაწკაპება რიცხვზე აბრუნებს თავდაპირველ ტონალობას">
+          <label for="keyUp">ტრანსპოზიცია</label>
+          <button class="small keybtn" id="keyDown" type="button" aria-label="ნახევარი ტონით დაწევა">&minus;</button>
           <output id="keyOut" aria-live="polite">0</output>
-          <button class="small keybtn" id="keyUp" type="button" aria-label="Transpose up a semitone">+</button>
+          <button class="small keybtn" id="keyUp" type="button" aria-label="ნახევარი ტონით აწევა">+</button>
         </div>
-        <div class="ctl" role="group" aria-label="Pause">
-          <select id="edPauseLen" aria-label="Pause length"><option value="0.5">&frac12; beat</option><option value="1" selected>1 beat</option><option value="2">2 beats</option><option value="4">4 beats</option></select>
-          <button class="small" type="button" id="edPause" title="Insert silence at the playhead in all voices (P)">Insert pause</button>
-          <button class="small" type="button" id="edUnpause" title="Remove silent time at the playhead">Remove pause</button>
-          <button class="small" type="button" id="edEndHere" title="Put the end of the song at the playhead: the player and singing mode stop there">End here</button>
-          <button class="small" type="button" id="edEndAuto" title="Take the end line away: the song ends where its last note ends">End at last note</button>
+        <div class="ctl" role="group" aria-label="პაუზა">
+          <select id="edPauseLen" aria-label="პაუზის სიგრძე"><option value="0.5">&frac12; წილი</option><option value="1" selected>1 წილი</option><option value="2">2 წილი</option><option value="4">4 წილი</option></select>
+          <button class="small" type="button" id="edPause" title="სიჩუმის ჩასმა მიმდინარე ადგილას ყველა ხმაში (P)">პაუზის ჩასმა</button>
+          <button class="small" type="button" id="edUnpause" title="სიჩუმის მოშლა მიმდინარე ადგილას">პაუზის მოშლა</button>
+          <button class="small" type="button" id="edEndHere" title="სიმღერის დასასრული მიმდინარე ადგილას: დაკვრა და სიმღერის რეჟიმი აქ ჩერდება">დასასრული აქ</button>
+          <button class="small" type="button" id="edEndAuto" title="დასასრულის ხაზის მოშლა: სიმღერა ბოლო ნოტზე მთავრდება">დასასრული ბოლო ნოტზე</button>
         </div>
-        <div class="seg" role="group" aria-label="Bars">
-          <button class="small" type="button" id="edAddBar" title="Add a bar at the end">+ Bar</button>
-          <button class="small" type="button" id="edEvenBars" title="Make every bar the usual length again (for example after a bar got longer); nothing moves in time">Even out bars</button>
-          <button class="small" type="button" id="edDelBar" title="Remove the last bar">&minus; Bar</button>
+        <div class="seg" role="group" aria-label="ტაქტები">
+          <button class="small" type="button" id="edAddBar" title="ტაქტის დამატება ბოლოში">+ ტაქტი</button>
+          <button class="small" type="button" id="edEvenBars" title="ყველა ტაქტისთვის ჩვეული სიგრძის დაბრუნება (მაგ., ტაქტის გაგრძელების შემდეგ); დროში არაფერი გადაადგილდება">ტაქტების გასწორება</button>
+          <button class="small" type="button" id="edDelBar" title="ბოლო ტაქტის წაშლა">&minus; ტაქტი</button>
         </div>
       </div>
-      <div class="edtools" role="group" aria-label="Sing to edit">
-        <div class="ctl"><label for="recPart">Sing</label><select id="recPart"></select></div>
-        <select id="recMode" aria-label="What singing changes"><option value="pitch" selected>Fix pitches (keep rhythm)</option><option value="notes">New notes (pitch and rhythm)</option></select>
-        <label class="chk" title="If you sing in another octave than the part (for example a tenor part sung by a bass), move it to the part's octave"><input type="checkbox" id="recOct" checked> Match the part's octave</label>
-        <button class="small" type="button" id="recBtn" title="Count in, then sing the selected notes, or from the playhead's bar until you press Stop">&#9679; Record</button>
+      <div class="edtools" role="group" aria-label="ჩაიმღერეთ რედაქტირებისთვის">
+        <div class="ctl"><label for="recPart">სიმღერა</label><select id="recPart"></select></div>
+        <select id="recMode" aria-label="რას ცვლის სიმღერა"><option value="pitch" selected>ტონების გასწორება (რიტმი რჩება)</option><option value="notes">ახალი ნოტები (ტონი და რიტმი)</option></select>
+        <label class="chk" title="თუ ხმას სხვა ოქტავაში მღერით (მაგ., ბანი მღერის ზედა ხმას), ჩანაწერი ხმის ოქტავაში გადავიდეს"><input type="checkbox" id="recOct" checked> ხმის ოქტავაზე მორგება</label>
+        <button class="small" type="button" id="recBtn" title="ათვლის შემდეგ იმღერეთ მონიშნული ნოტები, ან მიმდინარე ტაქტიდან, სანამ „შეჩერებას“ არ დააჭერთ">&#9679; ჩაწერა</button>
       </div>
       <p class="note edinfo" id="edInfo"></p>
       <div class="actions" hidden>
-        <input id="projName" type="text" placeholder="Project name" aria-label="Project name" maxlength="80">
-        <button class="primary" type="button" id="projSave">Save project</button>
-        <button class="small" type="button" id="projSaveNew">Save as new</button>
-        <button class="small" type="button" id="projExport">Export file</button>
-        <button class="small" type="button" id="projImport">Import file</button>
-        <button class="small" type="button" id="libAdd" title="Put this song into songs.json, the list the user version shows">Add to song library</button>
+        <input id="projName" type="text" placeholder="პროექტის სახელი" aria-label="პროექტის სახელი" maxlength="80">
+        <button class="primary" type="button" id="projSave">პროექტის შენახვა</button>
+        <button class="small" type="button" id="projSaveNew">ახლად შენახვა</button>
+        <button class="small" type="button" id="projExport">ფაილად გატანა</button>
+        <button class="small" type="button" id="projImport">ფაილის შემოტანა</button>
+        <button class="small" type="button" id="libAdd" title="სიმღერის ჩასმა songs.json-ში">სიმღერების სიაში დამატება</button>
         <input id="libFile" type="file" accept=".json,application/json" hidden>
         <input id="projFile" type="file" accept=".json,application/json" hidden>
       </div>
     </div>
   </section>
 
-  <section class="panel roll" aria-label="Score view">
+  <section class="panel roll" aria-label="ნოტების ხედი">
     <div class="rolltools">
-      <div class="seg" role="group" aria-label="Zoom">
-        <button class="small" id="zOut" type="button" aria-label="Zoom out">&minus;</button>
-        <button class="small" id="zIn" type="button" aria-label="Zoom in">+</button>
+      <div class="seg" role="group" aria-label="მასშტაბი">
+        <button class="small" id="zOut" type="button" aria-label="დაპატარავება">&minus;</button>
+        <button class="small" id="zIn" type="button" aria-label="გადიდება">+</button>
       </div>
-      <button class="small toggle" id="pianoOn" type="button" aria-pressed="false" style="--c: var(--accent)" title="Show the notes falling onto a piano keyboard">Piano view</button>
+      <button class="small toggle" id="pianoOn" type="button" aria-pressed="false" style="--c: var(--accent)" title="ნოტები ფორტეპიანოს კლავიატურაზე ჩამოდის">ფორტეპიანოს ხედი</button>
     </div>
-    <div id="pianowrap"><canvas id="piano" hidden role="img" aria-label="Piano view: the notes of the voices fall onto a keyboard; drag up or down to move through the song"></canvas></div>
-    <p class="note" id="pianoNote" hidden>Each voice has its colour. Drag the falling notes up or down to move through the song; press a key to hear it. + and &minus; change how far ahead you see.</p>
-    <div class="rollwrap" id="rollwrap"><canvas id="roll" role="img" aria-label="Piano roll of the voices; click or drag to move the playhead"></canvas></div>
+    <div id="pianowrap"><canvas id="piano" hidden role="img" aria-label="ფორტეპიანოს ხედი: ხმების ნოტები კლავიატურაზე ჩამოდის; გადაათრიეთ ზემოთ ან ქვემოთ სიმღერაში გადასაადგილებლად"></canvas></div>
+    <p class="note" id="pianoNote" hidden>თითოეულ ხმას თავისი ფერი აქვს. სიმღერაში გადასაადგილებლად ჩამომავალი ნოტები ზემოთ ან ქვემოთ გადაათრიეთ; მოსასმენად კლავიშს დააჭირეთ. + და &minus; ცვლის, რამდენად წინ ჩანს.</p>
+    <div class="rollwrap" id="rollwrap"><canvas id="roll" role="img" aria-label="ხმების ნოტები; დაწკაპებით ან გადათრევით შეცვალეთ ადგილი"></canvas></div>
     <div class="baredit studio-only" id="lyEdit" hidden>
       <div class="actions">
         <b id="lyLabel"></b>
-        <button class="small" type="button" id="lyPrev" aria-label="Previous word">&#9664;</button>
-        <button class="small" type="button" id="lyNext" aria-label="Next word">&#9654;</button>
+        <button class="small" type="button" id="lyPrev" aria-label="წინა სიტყვა">&#9664;</button>
+        <button class="small" type="button" id="lyNext" aria-label="შემდეგი სიტყვა">&#9654;</button>
       </div>
-      <input id="lyText" type="text" spellcheck="false" autocomplete="off" aria-label="Word text">
+      <input id="lyText" type="text" spellcheck="false" autocomplete="off" aria-label="სიტყვის ტექსტი">
       <div class="actions">
-        <button class="primary" type="button" id="lyApply">Apply</button>
-        <button class="small" type="button" id="lyDelete">Delete</button>
-        <button class="small" type="button" id="lyClose">Close</button>
-        <span class="note">Enter applies and goes to the next word. End a syllable with - when the word goes on.</span>
+        <button class="primary" type="button" id="lyApply">გამოყენება</button>
+        <button class="small" type="button" id="lyDelete">წაშლა</button>
+        <button class="small" type="button" id="lyClose">დახურვა</button>
+        <span class="note">Enter იყენებს და შემდეგ სიტყვაზე გადადის. მარცვალი - ნიშნით დაასრულეთ, თუ სიტყვა გრძელდება.</span>
         <p class="msg" id="lyMsg"></p>
       </div>
     </div>
     <div class="lyrics" id="lyrics" style="display:none"></div>
   </section>
 
-  <section class="panel transport" aria-label="Playback">
-    <button id="playAll" class="primary" type="button" aria-keyshortcuts="Space">Play</button>
-    <button id="toStart" class="small" type="button" aria-label="Back to the start">⏮ Start</button>
+  <section class="panel transport" aria-label="დაკვრა">
+    <button id="playAll" class="primary" type="button" aria-keyshortcuts="Space">დაკვრა</button>
+    <button id="toStart" class="small" type="button" aria-label="დასაწყისში დაბრუნება">⏮ დასაწყისი</button>
     <div class="ctl">
-      <label for="tempo">Tempo</label>
+      <label for="tempo">ტემპი</label>
       <input id="tempo" type="range" min="40" max="160" value="72">
       <output id="tempoOut">72</output>
     </div>
-    <div class="ctl user-only" title="Move the whole song up or down by semitones, to suit your voice; double-click the number for the song's key">
-      <label for="keyUp2">Transpose</label>
-      <button class="small keybtn" id="keyDown2" type="button" aria-label="Transpose down a semitone">&minus;</button>
+    <div class="ctl user-only" title="მთელი სიმღერის აწევა ან დაწევა ნახევარტონებით თქვენს ხმაზე მოსარგებად; ორმაგი დაწკაპება რიცხვზე აბრუნებს სიმღერის ტონალობას">
+      <label for="keyUp2">ტრანსპოზიცია</label>
+      <button class="small keybtn" id="keyDown2" type="button" aria-label="ნახევარი ტონით დაწევა">&minus;</button>
       <output id="keyOut2" aria-live="polite">0</output>
-      <button class="small keybtn" id="keyUp2" type="button" aria-label="Transpose up a semitone">+</button>
+      <button class="small keybtn" id="keyUp2" type="button" aria-label="ნახევარი ტონით აწევა">+</button>
     </div>
-    <div class="ctl" title="How the voices sound: a choir that sings the words, a choir on &quot;aah&quot;, or the plain tones">
-      <label for="sound">Sound</label>
-      <select id="sound"><option value="words">Choir, words</option><option value="choir">Choir, aah</option><option value="plain">Plain</option></select>
+    <div class="ctl" title="როგორ ჟღერს ხმები: გუნდი სიტყვებით, გუნდი „ა“-ზე, ან მარტივი ტონები">
+      <label for="sound">ხმოვანება</label>
+      <select id="sound"><option value="words">გუნდი, სიტყვებით</option><option value="choir">გუნდი, „ა“</option><option value="plain">მარტივი</option></select>
     </div>
     <div class="ctl" id="repsCtl">
-      <label for="reps">Repeat</label>
+      <label for="reps">გამეორება</label>
       <select id="reps"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select>
     </div>
-    <div class="status" id="status">bar 1</div>
-    <div class="seek" title="Drag to any point, or click the piano roll or a lyric to jump there">
-      <label for="seek">Position</label>
-      <input id="seek" type="range" min="0" max="100" step="0.25" value="0" aria-label="Playback position">
+    <div class="status" id="status">ტაქტი 1</div>
+    <div class="seek" title="გადაათრიეთ ნებისმიერ ადგილას, ან დააწკაპეთ ნოტებზე">
+      <label for="seek">პოზიცია</label>
+      <input id="seek" type="range" min="0" max="100" step="0.25" value="0" aria-label="დაკვრის პოზიცია">
       <output id="seekOut" for="seek">0:00 / 0:00</output>
     </div>
   </section>
 
 </main>
-<div class="minibar" id="miniBar" hidden aria-label="Playback">
-  <button class="primary" id="miniPlay" type="button">Play</button>
+<div class="minibar" id="miniBar" hidden aria-label="დაკვრა">
+  <button class="primary" id="miniPlay" type="button">დაკვრა</button>
   <span class="mstat"><span class="mtitle" id="miniTitle"></span> <span id="miniStat"></span></span>
 </div>
 
@@ -485,7 +489,7 @@ body.studio .user-only { display: none !important; }
 /*DATA*/
 // No song is built in: the songs always come from songs.json. This one silent bar only gives the page
 // something to stand on until they have loaded, or when they can't be.
-const BLANK = { title: 'Loading the songs\u2026', subtitle: '', tempo: 72, voices: [{ name: 'Voice', bars: ['r:4'] }] };
+const BLANK = { title: 'სიმღერები იტვირთება\u2026', subtitle: '', tempo: 72, voices: [{ name: 'ხმა', bars: ['r:4'] }] };
 /*END*/
 
 const PROMPT = `You are transcribing a musical score from the attached picture(s) into data for a playback engine. If several pictures are attached they are consecutive pages or systems of one score, in order. Read every staff carefully, bar by bar, left to right, system by system, and do not invent music that is not on the page.
@@ -531,10 +535,10 @@ function parseBarStr(s, label, warns) {
   String(s).trim().split(/\s+/).filter(Boolean).forEach(tok => {
     const [p, d] = tok.split(':');
     const dur = parseFloat(d);
-    if (!(dur > 0 && dur <= 16)) { warns.push(label + ': skipped "' + tok + '" (no valid length)'); return; }
+    if (!(dur > 0 && dur <= 16)) { warns.push(label + ': გამოტოვებულია "' + tok + '" (არასწორი სიგრძე)'); return; }
     if (p === 'r' || p === 'R') { out.push({ rest: true, dur, off: t }); t += dur; return; }
     const ms = String(p || '').split('+').map(x => NOTE_RE.exec(x));
-    if (ms.some(m => !m)) { warns.push(label + ': skipped "' + tok + '" (not a note)'); return; }
+    if (ms.some(m => !m)) { warns.push(label + ': გამოტოვებულია "' + tok + '" (ნოტი არ არის)'); return; }
     out.push({ rest: false, dur, off: t, notes: ms.map(midiOf).sort((a, b) => b - a), tie: /~$/.test(tok) });
     t += dur;
   });
@@ -544,25 +548,25 @@ const lenOf = bar => bar.length ? bar[bar.length - 1].off + bar[bar.length - 1].
 function barList(nums) { const a = nums.slice(0, 8).join(', '); return nums.length > 8 ? a + '…' : a; }
 
 function normalizePiece(raw) {
-  if (raw && raw.kind === 'audio') throw new Error('Recordings can’t be loaded: write the song in with notes, singing or drawing instead.');
+  if (raw && raw.kind === 'audio') throw new Error('ჩანაწერების ჩატვირთვა შეუძლებელია: სიმღერა ნოტებით, სიმღერით ან ხატვით შეიტანეთ.');
   const warns = [], info = [];
-  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.voices) || !raw.voices.length) throw new Error('The answer holds no parts to play.');
-  if (raw.voices.length > 6) warns.push('Only the first 6 staves are used.');
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.voices) || !raw.voices.length) throw new Error('პასუხში დასაკრავი ხმები არ არის.');
+  if (raw.voices.length > 6) warns.push('გამოყენებულია მხოლოდ პირველი 6 სტრიქონი.');
   const transpose = Math.max(-12, Math.min(12, Math.round(Number(raw.transpose)) || 0));
   const cleanLyr = a => a.map(x => ({ t: +(x && x.t), d: +(x && x.d), text: String(x && x.text != null ? x.text : '') })).filter(x => isFinite(x.t) && x.t >= 0 && x.d > 0).sort((a, b) => a.t - b.t);
   const src = raw.voices.slice(0, 6).map((v, vi) => ({
     src: vi,
     // timed lyrics of this part; an older score kept the top part's in "lyricsTimed" at the top level
     lyr: Array.isArray(v && v.lyricsTimed) ? cleanLyr(v.lyricsTimed) : vi === 0 && Array.isArray(raw.lyricsTimed) ? cleanLyr(raw.lyricsTimed) : null,
-    name: String((v && v.name) || 'Part ' + (vi + 1)).slice(0, 30),
+    name: String((v && v.name) || 'ხმა ' + (vi + 1)).slice(0, 30),
     shift: (Number(v && v.octaveShift) || 0) + transpose,
     bars: Array.isArray(v && v.bars) ? v.bars.map(String) : []
   }));
   const nBars = Math.max(...src.map(p => p.bars.length));
-  if (!nBars) throw new Error('The answer holds no bars to play.');
+  if (!nBars) throw new Error('პასუხში დასაკრავი ტაქტები არ არის.');
   let parts = [];
   src.forEach(p => {
-    const bars = Array.from({ length: nBars }, (_, bi) => p.bars[bi] === undefined ? null : parseBarStr(p.bars[bi], p.name + ', bar ' + (bi + 1), warns));
+    const bars = Array.from({ length: nBars }, (_, bi) => p.bars[bi] === undefined ? null : parseBarStr(p.bars[bi], p.name + ', ტაქტი ' + (bi + 1), warns));
     const k = Math.min(3, Math.max(1, ...bars.map(b => b ? Math.max(1, ...b.map(n => n.rest ? 1 : n.notes.length)) : 1)));
     for (let j = 0; j < k; j++) {
       parts.push({
@@ -572,16 +576,16 @@ function normalizePiece(raw) {
     }
     if (k > 1) {
       const stacked = bars.map((b, bi) => (b && b.some(n => !n.rest && n.notes.length > 1) ? bi + 1 : 0)).filter(Boolean);
-      info.push(p.name + ' has stacked notes in bars ' + barList(stacked) + ', so it plays as ' + k + ' parts (' + p.name + ' 1 is the highest). Where the staff shows a single note, every ' + p.name + ' part plays it.');
+      info.push(p.name + ' — აკორდები ტაქტებში ' + barList(stacked) + ', ამიტომ ჟღერს როგორც ' + k + ' ხმა (' + p.name + ' 1 — უმაღლესი). სადაც ერთი ნოტია, მას ყველა ' + p.name + ' ხმა მღერის.');
     }
   });
-  if (parts.length > 8) { warns.push('Only the first 8 parts are used.'); parts = parts.slice(0, 8); }
+  if (parts.length > 8) { warns.push('გამოყენებულია მხოლოდ პირველი 8 ხმა.'); parts = parts.slice(0, 8); }
   for (let bi = 0; bi < nBars; bi++) {
     const lens = parts.map(p => (p.bars[bi] ? lenOf(p.bars[bi]) : null));
     const target = Math.max(...lens.map(l => l || 0));
     if (target <= 0) { parts.forEach(p => { p.bars[bi] = [{ rest: true, dur: 1, off: 0 }]; }); continue; }
     const diff = lens.some(l => l !== null && Math.abs(l - target) > 0.02);
-    if (diff) warns.push('Bar ' + (bi + 1) + ': parts differ in length (' + parts.map((p, i) => p.name + ' ' + (+(lens[i] || 0).toFixed(2))).join(', ') + '). Shorter parts were padded with a rest.');
+    if (diff) warns.push('ტაქტი ' + (bi + 1) + ': ხმები სხვადასხვა სიგრძისაა (' + parts.map((p, i) => p.name + ' ' + (+(lens[i] || 0).toFixed(2))).join(', ') + '). მოკლე ხმებს პაუზა დაემატა.');
     parts.forEach((p, vi) => {
       const l = lens[vi] || 0;
       if (!p.bars[bi]) p.bars[bi] = [{ rest: true, dur: target, off: 0 }];
@@ -592,7 +596,7 @@ function normalizePiece(raw) {
   const lyrics = Array.isArray(raw.lyrics) ? raw.lyrics.map(x => String(x == null ? '' : x)) : [];
   return {
     piece: {
-      title: String(raw.title || 'Untitled score').slice(0, 120),
+      title: String(raw.title || 'უსათაურო').slice(0, 120),
       subtitle: String(raw.subtitle || '').slice(0, 200),
       tempo: Math.max(40, Math.min(160, Math.round(Number(raw.tempo)) || 72)),
       reps: Math.max(1, Math.min(3, Math.round(Number(raw.repeatTimes)) || 1)), transpose,
@@ -668,11 +672,11 @@ function buildPiece(raw) {
     const sw = document.createElement('span'); sw.className = 'sw';
     const tx = document.createElement('span'); tx.textContent = v.name;
     nm.append(sw, tx);
-    const hear = document.createElement('button'); hear.className = 'small toggle'; hear.type = 'button'; hear.textContent = 'Hear'; hear.dataset.hear = vi; hear.setAttribute('aria-pressed', 'true');
-    const only = document.createElement('button'); only.className = 'small'; only.type = 'button'; only.append('▶ Only'); const lng = document.createElement('span'); lng.className = 'lng'; lng.textContent = ' this voice'; only.appendChild(lng); only.dataset.only = vi;
+    const hear = document.createElement('button'); hear.className = 'small toggle'; hear.type = 'button'; hear.textContent = 'მოსმენა'; hear.dataset.hear = vi; hear.setAttribute('aria-pressed', 'true');
+    const only = document.createElement('button'); only.className = 'small'; only.type = 'button'; only.append('▶ მხოლოდ'); const lng = document.createElement('span'); lng.className = 'lng'; lng.textContent = ' ეს ხმა'; only.appendChild(lng); only.dataset.only = vi;
     const vol = document.createElement('div'); vol.className = 'vol';
-    const lab = document.createElement('span'); lab.textContent = 'Vol';
-    const inp = document.createElement('input'); inp.type = 'range'; inp.min = 0; inp.max = 100; inp.value = 80; inp.id = 'vol' + vi; inp.setAttribute('aria-label', v.name + ' volume');
+    const lab = document.createElement('span'); lab.textContent = 'დონე';
+    const inp = document.createElement('input'); inp.type = 'range'; inp.min = 0; inp.max = 100; inp.value = 80; inp.id = 'vol' + vi; inp.setAttribute('aria-label', v.name + ' — ხმის სიძლიერე');
     inp.addEventListener('input', syncGains);
     vol.append(lab, inp); volEls.push(inp);
     row.append(nm, hear, only, vol);
@@ -682,12 +686,13 @@ function buildPiece(raw) {
   const lyr = $('lyrics'); lyr.textContent = '';
   piece.lyrics.forEach((t, i) => {
     if (!t) return;
-    const s = document.createElement('button'); s.type = 'button'; s.textContent = t; s.dataset.bar = i; s.title = 'Jump to bar ' + (i + 1);
+    const s = document.createElement('button'); s.type = 'button'; s.textContent = t; s.dataset.bar = i; s.title = 'ტაქტზე გადასვლა ' + (i + 1);
     lyr.appendChild(s);
   });
   lastBar = -1;
   showPos(0);
   singParts();
+  exportVoicesUI();
   return r;
 }
 
@@ -695,9 +700,9 @@ function showIssues(r, extra) {
   const ul = $('issues'); ul.textContent = '';
   const items = [];
   r.info.forEach(t => items.push(t));
-  r.uncertain.forEach(u => items.push('Claude was unsure: ' + u));
+  r.uncertain.forEach(u => items.push('Claude-ს ეჭვი ჰქონდა: ' + u));
   r.warns.slice(0, 12).forEach(w => items.push(w));
-  if (r.warns.length > 12) items.push('…and ' + (r.warns.length - 12) + ' more.');
+  if (r.warns.length > 12) items.push('…და კიდევ ' + (r.warns.length - 12) + '.');
   if (extra) items.push(extra);
   items.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
   ul.hidden = !items.length;
@@ -711,8 +716,8 @@ function loadRaw(raw, from) {
   $('songTitle').value = raw.title || '';
   showIssues(r);
   const bars = piece.voices[0].bars.length;
-  const fm = piece.fermata.size ? ', fermata in bar ' + barList([...piece.fermata]) : '';
-  return from + ': ' + piece.voices.length + ' parts, ' + bars + ' bars' + fm + '.';
+  const fm = piece.fermata.size ? ', ფერმატა ტაქტში ' + barList([...piece.fermata]) : '';
+  return from + ': ' + piece.voices.length + ' ხმა, ' + bars + ' ტაქტი' + fm + '.';
 }
 
 // One pass of the song ends where its last note ends, or at the end line put in editing mode ("end" in the
@@ -761,7 +766,7 @@ function showPos(c) {
   const L = locate(cursor);
   markBar(L.b);
   const reps = +$('reps').value;
-  $('status').textContent = (piece.audio ? 'time ' + mmss(L.within) + ' / ' + mmss(PASS) : 'bar ' + (L.b + 1) + ' / ' + Math.max(1, barStart.filter(x => x < PASS - 1e-6).length)) + (reps > 1 ? ' · pass ' + (L.p + 1) + ' / ' + reps : '');
+  $('status').textContent = (piece.audio ? 'time ' + mmss(L.within) + ' / ' + mmss(PASS) : 'ტაქტი ' + (L.b + 1) + ' / ' + Math.max(1, barStart.filter(x => x < PASS - 1e-6).length)) + (reps > 1 ? ' · გავლა ' + (L.p + 1) + ' / ' + reps : '');
   updateSeek();
   if (!session) syncButtons();
   draw();
@@ -775,7 +780,7 @@ function syncGains() {
 }
 function syncButtons() {
   document.querySelectorAll('[data-hear]').forEach(b => b.setAttribute('aria-pressed', String(!!state.on[+b.dataset.hear])));
-  $('playAll').textContent = session ? 'Pause' : (cursor > 0.01 ? 'Resume' : 'Play');
+  $('playAll').textContent = session ? 'პაუზა' : (cursor > 0.01 ? 'გაგრძელება' : 'დაკვრა');
   $('tempo').disabled = !!session;
   $('reps').disabled = !!session;
 }
@@ -787,7 +792,7 @@ function formantsFor(vi) {
 
 // Choir sound. Each voice is three sawtooth "singers" through four formant filters (the mouth). The filter
 // settings below are the usual formant frequencies of the five vowels for a bass, a tenor and an alto; with
-// "Choir, words" they follow the vowels of the words under the notes, and the consonants are hinted at:
+// "გუნდი, სიტყვებით" they follow the vowels of the words under the notes, and the consonants are hinted at:
 // m n l r v as a short hum, s sh kh ... as a hiss, b d g k t ... as a tiny stop and click. It is a choir
 // vocalising the text, not speech: the vowels are clear, the consonants only suggested.
 let soundMode = lsGet('pp.sound') || 'words';
@@ -1172,7 +1177,7 @@ $('zIn').addEventListener('click', () => setZoom(zoom * 1.5));
 $('zOut').addEventListener('click', () => setZoom(zoom / 1.5));
 
 /* ---------- piano view: the notes fall onto a keyboard ---------- */
-// A second way to show the same score (button "Piano view", remembered in pp.piano): time runs downwards,
+// A second way to show the same score (button "ფორტეპიანოს ხედი", remembered in pp.piano): time runs downwards,
 // every note is a bar in its voice's colour above the key it sounds on, and reaches the keyboard when it
 // starts; the keys that sound at the playhead are lit. Uses `events` (sounding pitches, one pass), so muting,
 // transposing and repeats work as in the roll. Editing mode needs the roll and switches this off.
@@ -1684,8 +1689,8 @@ function edCopy() {
   ed.lastCopy = 'notes';
   ly.target = null; ly.pasteAt = null;             // a click from now on says where the paste goes
   edShowState();
-  const what = sel.length + (sel.length === 1 ? ' note' : ' notes') + (words.length ? ' and ' + words.length + (words.length === 1 ? ' word' : ' words') : '');
-  $('edInfo').textContent = 'Copied ' + what + '. Click where they should go (in any part) and press Ctrl+V.';
+  const what = sel.length + (sel.length === 1 ? ' ნოტი' : ' ნოტი') + (words.length ? ' და ' + words.length + (words.length === 1 ? ' სიტყვა' : ' სიტყვა') : '');
+  $('edInfo').textContent = 'დაკოპირდა: ' + what + '. დააწკაპეთ, სადაც უნდა ჩაისვას (ნებისმიერ ხმაში), და დააჭირეთ Ctrl+V.';
   return true;
 }
 function edCut() { if (!edCopy()) return; if (lySelected().length) lyDeleteSel(true); else edDelete(); }
@@ -1802,14 +1807,14 @@ function edInsertPause(len) {
     edMoveMarks(oldP, t => (t > at + EPS ? t + len : t));
     if (m.parts[0].lyr) m.meta.lyrics = lyPerBar(m.parts[0].lyr, ed.P);
   });
-  $('edInfo').textContent = 'Inserted a pause of ' + len + (len === 1 ? ' beat' : ' beats') + ' in bar ' + (edBarAt(at) + 1) + '; the music after it moved later and the bars kept their length.';
+  $('edInfo').textContent = 'ჩაისვა ' + len + ' წილის პაუზა ტაქტში ' + (edBarAt(at) + 1) + '; შემდეგი მუსიკა გადაიწია, ტაქტებმა სიგრძე შეინარჩუნეს.';
 }
 function edRemovePause(len) {
   const at = edPlayheadPlain(), m = ed.model, end = at + len;
   const busy = m.parts.some(p => p.notes.some(n => n.t < end - EPS && n.t + n.d > at + EPS));
   if (busy || end > edTotal() + EPS) {
-    $('edInfo').textContent = busy ? 'There are notes in the ' + len + (len === 1 ? ' beat' : ' beats') + ' after the playhead, so there is no pause to remove there. Put the playhead at the start of the silence.'
-      : 'There aren’t ' + len + ' beats left after the playhead.';
+    $('edInfo').textContent = busy ? 'მიმდინარე ადგილიდან ' + len + ' წილში ნოტებია, ამიტომ მოსაშლელი პაუზა არ არის. დადექით სიჩუმის დასაწყისში.'
+      : 'მიმდინარე ადგილის შემდეგ ' + len + ' წილი აღარ არის.';
     return;
   }
   edChange(() => {
@@ -1823,12 +1828,12 @@ function edRemovePause(len) {
     edMoveMarks(oldP, t => (t >= end - EPS ? t - len : Math.min(t, at)));
     if (m.parts[0].lyr) m.meta.lyrics = lyPerBar(m.parts[0].lyr, ed.P);
   });
-  $('edInfo').textContent = 'Removed ' + len + (len === 1 ? ' beat' : ' beats') + ' of silence; the music after it moved earlier.';
+  $('edInfo').textContent = 'მოიშალა ' + len + ' წილი სიჩუმე; შემდეგი მუსიკა წინ გადმოიწია.';
 }
 // re-divide the whole song into bars of the usual length; nothing moves in time
 function edEvenBars() {
   const L = edUsualBar(), total = edTotal();
-  if (ed.model.barLen.every(l => Math.abs(l - L) < 1e-3)) { $('edInfo').textContent = 'All bars already have the usual length (' + L + ' beats).'; return; }
+  if (ed.model.barLen.every(l => Math.abs(l - L) < 1e-3)) { $('edInfo').textContent = 'ყველა ტაქტი უკვე ჩვეული სიგრძისაა (' + L + ' წილი).'; return; }
   edChange(() => {
     const m = ed.model, oldP = ed.P.slice();
     edFixWords();
@@ -1838,11 +1843,11 @@ function edEvenBars() {
     edMoveMarks(oldP, t => t);
     if (m.parts[0].lyr) m.meta.lyrics = lyPerBar(m.parts[0].lyr, ed.P);
   });
-  $('edInfo').textContent = 'Re-divided the song into bars of ' + L + ' beats (' + ed.model.barLen.length + ' bars). Nothing moved in time; Ctrl+Z undoes it.';
+  $('edInfo').textContent = 'სიმღერა ხელახლა დაიყო ' + L + '-წილიან ტაქტებად (' + ed.model.barLen.length + ' ტაქტი). დროში არაფერი გადაადგილდა; Ctrl+Z აუქმებს.';
 }
 
 // Sing to edit: record one part by singing it while the other voices play, then turn the singing into
-// notes. "Fix pitches" keeps the rhythm and gives each note the pitch sung over it; "New notes" replaces
+// notes. "ტონების გასწორება" keeps the rhythm and gives each note the pitch sung over it; "ახალი ნოტები" replaces
 // the range with what was sung, one grid step at a time (same pitch in a row becomes one note).
 // The range is the selected notes of that part, or from the start of the playhead's bar until Stop.
 const rec = { on: false, counting: 0, v: 0, mode: 'pitch', a: 0, b: 0, samples: [], prevOn: null, raf: 0, names: '' };
@@ -1857,7 +1862,7 @@ function recParts() {
   }
   const vs = [...new Set(edSelected().map(x => x.v))];
   if (vs.length === 1 && !rec.on) sel.value = String(vs[0]);
-  $('recBtn').textContent = rec.on || rec.counting ? '■ Stop' : '● Record';
+  $('recBtn').textContent = rec.on || rec.counting ? '■ შეჩერება' : '● ჩაწერა';
   $('recBtn').classList.toggle('rec', rec.on || !!rec.counting);
 }
 function recClick(t, strong) {
@@ -1871,8 +1876,8 @@ async function recStart() {
   const v = +$('recPart').value, p = ed.model.parts[v];
   if (!p) return;
   const info = $('edInfo');
-  info.textContent = 'Starting the microphone…';
-  if (!(await ensureMic())) { info.textContent = $('singMsg').textContent || 'The microphone isn’t available.'; return; }
+  info.textContent = 'მიკროფონი ირთვება…';
+  if (!(await ensureMic())) { info.textContent = $('singMsg').textContent || 'მიკროფონი მიუწვდომელია.'; return; }
   if (session) pausePlay();
   const mine = p.notes.filter(n => ed.sel.has(n.id));
   let a, b;
@@ -1885,11 +1890,11 @@ async function recStart() {
   const bd = 60 / +$('tempo').value, n = Math.max(2, Math.round(ed.model.barLen[edBarAt(a)] || 4));
   const T0 = ctx.currentTime + 0.1;
   for (let i = 0; i < n; i++) recClick(T0 + i * bd, i === 0);
-  info.textContent = 'Get ready to sing ' + p.name + (mine.length ? ' (the selected notes)' : ' from bar ' + (edBarAt(a) + 1)) + '…';
+  info.textContent = 'მოემზადეთ, იმღერებთ: ' + p.name + (mine.length ? ' (მონიშნული ნოტები)' : ', ტაქტიდან ' + (edBarAt(a) + 1)) + '…';
   rec.counting = setTimeout(() => {
     rec.counting = 0; rec.on = true;
     startPlay(edTL(a));
-    info.textContent = 'Recording ' + p.name + '. Sing now' + (mine.length ? '.' : ', and press Stop (or Space) when you’re done.');
+    info.textContent = 'იწერება: ' + p.name + '. იმღერეთ' + (mine.length ? '.' : ', დასრულებისას დააჭირეთ „შეჩერებას“ (ან Space-ს).');
     recParts();
     rec.raf = requestAnimationFrame(recLoop);
   }, Math.max(0, (T0 + n * bd - 0.15 - ctx.currentTime) * 1000));
@@ -1911,7 +1916,7 @@ function recLoop() {
   rec.raf = requestAnimationFrame(recLoop);
 }
 function recStop() {
-  if (rec.counting) { clearTimeout(rec.counting); rec.counting = 0; recRestore(); $('edInfo').textContent = 'Recording cancelled.'; recParts(); return; }
+  if (rec.counting) { clearTimeout(rec.counting); rec.counting = 0; recRestore(); $('edInfo').textContent = 'ჩაწერა გაუქმდა.'; recParts(); return; }
   if (rec.on) recFinish();
 }
 function recRestore() { if (rec.prevOn && rec.prevOn.length === state.on.length) { state.on = rec.prevOn; syncButtons(); syncGains(); } rec.prevOn = null; }
@@ -1925,13 +1930,13 @@ function recFinish() {
   const end = sm.length ? Math.max(...sm.map(x => x.t)) : rec.a, b = Math.min(rec.b, end + 0.05);
   const voiced = sm.filter(x => x.m != null);
   rec.samples = [];
-  if (voiced.length < 5) { info.textContent = 'No singing was heard, so nothing changed. Check the microphone and try again.'; recParts(); draw(); return; }
+  if (voiced.length < 5) { info.textContent = 'სიმღერა არ გაისმა, ამიტომ არაფერი შეცვლილა. შეამოწმეთ მიკროფონი და სცადეთ თავიდან.'; recParts(); draw(); return; }
   const med = a => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
   // sung an octave off (a different voice type)? move it to the part's octave
   let k = 0;
   const orig = p.notes.filter(n => n.t < b && n.t + n.d > rec.a).map(n => n.midi + p.shift);
   if ($('recOct').checked) { const ref = orig.length ? med(orig) : med(p.notes.map(n => n.midi + p.shift).concat([60])); k = 12 * Math.round((ref - med(voiced.map(x => x.m))) / 12); }
-  const range = 'bars ' + (edBarAt(rec.a) + 1) + '–' + (edBarAt(b, true) + 1);
+  const range = 'ტაქტები ' + (edBarAt(rec.a) + 1) + '–' + (edBarAt(b, true) + 1);
   if (rec.mode === 'pitch') {
     let changed = 0, heard = 0;
     edChange(() => {
@@ -1945,8 +1950,8 @@ function recFinish() {
       });
       ed.sel = new Set(p.notes.filter(n => n.t >= rec.a - EPS && n.t < b - EPS).map(n => n.id));
     });
-    info.textContent = changed ? 'Changed ' + changed + ' of ' + heard + ' notes you sang in ' + p.name + ', ' + range + '. Undo goes back.'
-      : 'All ' + heard + ' notes you sang in ' + p.name + ' already had those pitches.';
+    info.textContent = changed ? 'შეიცვალა ' + changed + ' ნოტი ' + heard + '-დან, რომლებიც იმღერეთ (' + p.name + ', ' + range + '). გაუქმება აბრუნებს.'
+      : 'ყველა ' + heard + ' ნოტს, რომელიც იმღერეთ (' + p.name + '), უკვე ეს ტონები ჰქონდა.';
   } else {
     const g = ed.grid || 0.25, steps = [];
     for (let t = rec.a; t < b - 1e-3; t += g) {
@@ -1967,7 +1972,7 @@ function recFinish() {
       p.notes.push(...notes);
       ed.sel = new Set(notes.map(n => n.id));
     });
-    info.textContent = 'Wrote ' + notes.length + ' notes from your singing into ' + p.name + ', ' + range + '. Undo goes back.';
+    info.textContent = 'ჩაიწერა ' + notes.length + ' ნოტი თქვენი სიმღერიდან (' + p.name + ', ' + range + '). გაუქმება აბრუნებს.';
   }
   recParts();
 }
@@ -2046,7 +2051,7 @@ function drawEdit(g, G, X, top, laneH, gap, within) {
     g.globalAlpha = 0.1; g.fillStyle = muted; g.fillRect(xe, top, Math.max(0, G.x1 - xe), yb - top);
     g.globalAlpha = 1; g.strokeStyle = bad; g.lineWidth = 2; g.setLineDash([6, 4]);
     g.beginPath(); g.moveTo(xe, top - 4); g.lineTo(xe, yb); g.stroke(); g.setLineDash([]);
-    g.fillStyle = bad; g.fillText(m.meta.end != null ? 'end' : 'end (last note)', xe + 5, yb - 5);
+    g.fillStyle = bad; g.fillText(m.meta.end != null ? 'დასასრული' : 'დასასრული (ბოლო ნოტი)', xe + 5, yb - 5);
   }
   if (rec.on && rec.samples.length) {        // what you are singing, over the part being recorded
     g.globalAlpha = 1; g.strokeStyle = cssVar('--accent'); g.lineWidth = 2.5; g.lineCap = 'round';
@@ -2076,12 +2081,12 @@ function edShowState() {
   $('edPaste').disabled = ed.lastCopy === 'words' ? !(ly.clip && ly.clip.length) : !(ed.clip && ed.clip.length);
   const sel = edSelected();
   if (ly.multi.length && (sel.length || ly.multi.length > 1)) {
-    const nw = ly.multi.length + (ly.multi.length === 1 ? ' word' : ' words');
-    $('edInfo').textContent = (sel.length ? sel.length + (sel.length === 1 ? ' note and ' : ' notes and ') : '') + nw + ' selected: Ctrl+C copies, Ctrl+X cuts, Delete removes.';
+    const nw = ly.multi.length + (ly.multi.length === 1 ? ' სიტყვა' : ' სიტყვა');
+    $('edInfo').textContent = (sel.length ? sel.length + (sel.length === 1 ? ' ნოტი და ' : ' ნოტი და ') : '') + nw + ' მონიშნულია: Ctrl+C აკოპირებს, Ctrl+X ამოჭრის, Delete შლის.';
     recParts(); projShowState(); return;
   }
-  $('edInfo').textContent = sel.length === 1 ? 'Selected: ' + noteName(sel[0].n.midi + sel[0].p.shift) + ', ' + (+sel[0].n.d.toFixed(3)) + ' beats, ' + sel[0].p.name
-    : sel.length ? sel.length + ' notes selected' : 'Click a note to select it, drag to select several.';
+  $('edInfo').textContent = sel.length === 1 ? 'მონიშნულია: ' + noteName(sel[0].n.midi + sel[0].p.shift) + ', ' + (+sel[0].n.d.toFixed(3)) + ' წილი, ' + sel[0].p.name
+    : sel.length ? sel.length + ' ნოტი მონიშნულია' : 'ნოტის მოსანიშნად დააწკაპეთ, რამდენიმესთვის — გადაათრიეთ.';
   recParts();
   projShowState();
 }
@@ -2122,13 +2127,13 @@ $('edPaste').addEventListener('click', edPaste);
 $('edAddBar').addEventListener('click', () => edBars(true));
 $('edEndHere').addEventListener('click', () => {
   const at = edPlayheadPlain();
-  if (at < 0.01) { $('edInfo').textContent = 'Put the playhead where the song should end first (click there), then press End here.'; return; }
+  if (at < 0.01) { $('edInfo').textContent = 'ჯერ დადექით იქ, სადაც სიმღერა უნდა დასრულდეს (დააწკაპეთ), შემდეგ დააჭირეთ „დასასრული აქ“.'; return; }
   edChange(() => { ed.model.meta.end = +at.toFixed(4); });
-  $('edInfo').textContent = 'The song now ends at the playhead (bar ' + (edBarAt(Math.max(0, at - 1e-3)) + 1) + '). The player and singing mode stop there; notes after the line are kept but not played.';
+  $('edInfo').textContent = 'სიმღერა ახლა აქ მთავრდება (ტაქტი ' + (edBarAt(Math.max(0, at - 1e-3)) + 1) + '). დაკვრა და სიმღერის რეჟიმი აქ ჩერდება; ხაზის შემდეგი ნოტები რჩება, მაგრამ არ ჟღერს.';
 });
 $('edEndAuto').addEventListener('click', () => {
   edChange(() => { ed.model.meta.end = null; });
-  $('edInfo').textContent = 'The end line is gone: the song ends where its last note ends.';
+  $('edInfo').textContent = 'დასასრულის ხაზი მოიშალა: სიმღერა ბოლო ნოტზე მთავრდება.';
 });
 $('edEvenBars').addEventListener('click', edEvenBars);
 $('edPause').addEventListener('click', () => edInsertPause(+$('edPauseLen').value));
@@ -2188,7 +2193,7 @@ function projList() {
   const all = projAll() || {}, sel = $('projList'), keep = ed.project || sel.value;
   sel.textContent = '';
   const ids = Object.keys(all).sort((a, b) => all[b].savedAt - all[a].savedAt);
-  if (!ids.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'No saved projects yet'; sel.appendChild(o); }
+  if (!ids.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'შენახული პროექტები ჯერ არ არის'; sel.appendChild(o); }
   ids.forEach(id => {
     const o = document.createElement('option'); o.value = id;
     o.textContent = all[id].name + ' · ' + new Date(all[id].savedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -2199,39 +2204,39 @@ function projList() {
 }
 function projMsg(t, bad) { const m = $('projMsg'); m.className = 'msg' + (bad ? ' bad' : ''); m.textContent = t; }
 function projShowState() {
-  if (ed.dirty) projMsg('Unsaved changes. Press Save (Ctrl+S) to keep them in songs.json.');
+  if (ed.dirty) projMsg('შეუნახავი ცვლილებები. შესანახად დააჭირეთ „შენახვას“ (Ctrl+S).');
 }
 function projSave(asNew) {
   const raw = projCurrentRaw(), all = projAll();
   if (!raw) return;
-  if (all === null) { projMsg('Projects can’t be saved: this browser blocks storage for this page.', true); return; }
-  const name = ($('projName').value.trim() || raw.title || 'Untitled score').slice(0, 80);
+  if (all === null) { projMsg('პროექტების შენახვა შეუძლებელია: ბრაუზერი ამ გვერდისთვის მეხსიერებას ბლოკავს.', true); return; }
+  const name = ($('projName').value.trim() || raw.title || 'უსათაურო').slice(0, 80);
   let id = !asNew && ed.project && all[ed.project] ? ed.project : null;
   if (!id && !asNew) id = Object.keys(all).find(k => all[k].name === name) || null;
   if (!id) id = 'p' + Date.now().toString(36);
   all[id] = { name, savedAt: Date.now(), raw };
-  if (!projPut(all)) { projMsg('Couldn’t save: the browser’s storage is full or blocked. Use Export instead.', true); return; }
+  if (!projPut(all)) { projMsg('შენახვა ვერ მოხერხდა: ბრაუზერის მეხსიერება სავსეა ან დაბლოკილია.', true); return; }
   ed.project = id; ed.dirty = false; $('projName').value = name;
-  projList(); projMsg('Saved “' + name + '”.');
+  projList(); projMsg('შენახულია „' + name + '”.');
 }
 function projOpen(id) {
   const all = projAll() || {}, pr = all[id];
   if (!pr) return;
-  if (ed.dirty && !confirm('Open “' + pr.name + '”? Unsaved changes to the current score will be lost.')) return;
-  loadRaw(pr.raw, 'Opened');
+  if (ed.dirty && !confirm('გაიხსნას „' + pr.name + '“? მიმდინარე შეუნახავი ცვლილებები დაიკარგება.')) return;
+  loadRaw(pr.raw, 'გაიხსნა');
   ed.project = id; ed.dirty = false; $('projName').value = pr.name;
-  projList(); projMsg('Opened “' + pr.name + '”.');
+  projList(); projMsg('გაიხსნა „' + pr.name + '”.');
 }
 $('projSave').addEventListener('click', () => projSave(false));
 $('projSaveNew').addEventListener('click', () => projSave(true));
 $('projOpen').addEventListener('click', () => { if ($('projList').value) projOpen($('projList').value); });
 $('projDelete').addEventListener('click', () => {
   const id = $('projList').value, all = projAll() || {};
-  if (!id || !all[id] || !confirm('Delete the project “' + all[id].name + '”? This can’t be undone.')) return;
+  if (!id || !all[id] || !confirm('წაიშალოს პროექტი „' + all[id].name + '“? ამის გაუქმება შეუძლებელია.')) return;
   const name = all[id].name;
   delete all[id]; projPut(all);
   if (ed.project === id) ed.project = null;
-  projList(); projMsg('Deleted “' + name + '”.');
+  projList(); projMsg('წაიშალა „' + name + '”.');
 });
 $('projExport').addEventListener('click', () => {
   const raw = projCurrentRaw();
@@ -2248,10 +2253,10 @@ $('projFile').addEventListener('change', async e => {
   if (!f) return;
   try {
     const raw = JSON.parse(await f.text());
-    loadRaw(raw, 'Imported');
+    loadRaw(raw, 'შემოტანილია');
     ed.project = null; ed.dirty = true; $('projName').value = f.name.replace(/\.json$/i, '');
-    projMsg('Imported “' + f.name + '”. Press Save to keep it as a project.');
-  } catch (err) { projMsg('Couldn’t import ' + f.name + ': ' + (err && err.message ? err.message : 'not a score file.'), true); }
+    projMsg('შემოტანილია „' + f.name + '“. პროექტად შესანახად დააჭირეთ „შენახვას“.');
+  } catch (err) { projMsg('ვერ შემოვიდა ' + f.name + ': ' + (err && err.message ? err.message : 'ეს ნოტების ფაილი არ არის.'), true); }
 });
 window.addEventListener('beforeunload', e => { if (ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
 projList();
@@ -2261,7 +2266,7 @@ function showKey() {
   const T = piece && !piece.audio ? piece.transpose || 0 : 0;
   ['', '2'].forEach(k => {
     $('keyOut' + k).textContent = T > 0 ? '+' + T : String(T);
-    $('keyOut' + k).title = T ? (Math.abs(T) + (Math.abs(T) === 1 ? ' semitone ' : ' semitones ') + (T > 0 ? 'up' : 'down')) : 'Original key';
+    $('keyOut' + k).title = T ? (Math.abs(T) + ' ნახევარტონით ' + (T > 0 ? 'მაღლა' : 'დაბლა')) : 'თავდაპირველი ტონალობა';
     $('keyDown' + k).disabled = !piece || !!piece.audio || T <= -12; $('keyUp' + k).disabled = !piece || !!piece.audio || T >= 12;
   });
 }
@@ -2327,8 +2332,8 @@ function singCountIn() {
     o.connect(lp); lp.connect(g); g.connect(ctx.destination); o.start(T0); o.stop(Th + 0.02);
     singCount.osc = o;
   }
-  $('lvS').textContent = e ? 'Your note: ' + noteName(e.midi) + ' \u00B7 counting in\u2026' : 'Counting in\u2026';
-  $('playAll').textContent = 'Cancel';
+  $('lvS').textContent = e ? 'თქვენი ნოტი: ' + noteName(e.midi) + ' \u00B7 ათვლა\u2026' : 'ათვლა\u2026';
+  $('playAll').textContent = 'გაუქმება';
   singCount.timer = setTimeout(() => {
     singCount.timer = 0; singCount.osc = null;
     startPlay(from);
@@ -2660,7 +2665,7 @@ function lyCopy() {
   const v0 = items[0].v, mine = items.filter(x => x.v === v0), t0 = Math.min(...mine.map(x => x.w.t));
   ly.clip = mine.map(x => ({ t: x.w.t - t0, d: x.w.d, text: x.w.text }));
   ly.clipT0 = t0; ly.clipV = v0; ly.target = null; ly.pasteAt = null; ed.lastCopy = 'words';
-  $('edInfo').textContent = 'Copied ' + ly.clip.length + (ly.clip.length === 1 ? ' word' : ' words') + '. Click a part where they should go (or just pick the part) and press Ctrl+V.';
+  $('edInfo').textContent = 'დაკოპირდა ' + ly.clip.length + ' სიტყვა. დააწკაპეთ ხმაზე, სადაც უნდა ჩაისვას, და დააჭირეთ Ctrl+V.';
   return true;
 }
 function lyDeleteSel(notesToo) {
@@ -2691,7 +2696,7 @@ function lyPaste() {
   ly.multi = add.map(w => ({ v, t: +w.t.toFixed(4) }));
   if (!$('lyEdit').hidden) { $('lyEdit').hidden = true; ly.sel = null; }
   draw();
-  $('edInfo').textContent = 'Pasted ' + add.length + (add.length === 1 ? ' word' : ' words') + ' into ' + piece.voices[v].name + '. Ctrl+Z undoes it.';
+  $('edInfo').textContent = 'ჩაისვა ' + add.length + ' სიტყვა (' + piece.voices[v].name + '). Ctrl+Z აუქმებს.';
 }
 function lyNudge(dir) {
   if (!ly.sel) return;
@@ -2717,7 +2722,7 @@ function lyOpen(v, i, edit) {
   if (!sy) { lyClose(); return; }
   ly.sel = { v, i };
   if (!(ly.multi.length === 1 && lyIsSel(v, sy.t))) ly.multi = [{ v, t: sy.t }];
-  $('lyLabel').textContent = piece.voices[v].name + ' · word ' + (i + 1) + ' of ' + L.length + ' · bar ' + (barOfPlain(sy.t) + 1) + ' · ' + (+sy.d.toFixed(3)) + (sy.d === 1 ? ' beat' : ' beats');
+  $('lyLabel').textContent = piece.voices[v].name + ' · სიტყვა ' + (i + 1) + ' of ' + L.length + ' · ტაქტი ' + (barOfPlain(sy.t) + 1) + ' · ' + (+sy.d.toFixed(3)) + (sy.d === 1 ? ' წილი' : ' წილი');
   $('lyText').value = sy.text;
   $('lyPrev').disabled = i <= 0; $('lyNext').disabled = i >= L.length - 1;
   $('lyMsg').textContent = '';
@@ -2931,18 +2936,18 @@ function loadCrepe() {
   (async () => {
     try {
       for (const u of TFJS_URLS) { if (window.tf) break; try { await loadScript(u); } catch (e) { /* try the next copy */ } }
-      if (!window.tf) throw new Error('TensorFlow.js not loaded');
+      if (!window.tf) throw new Error('TensorFlow.js ვერ ჩაიტვირთა');
       await tf.ready();
-      if (tf.getBackend() === 'cpu') throw new Error('no GPU backend');     // far too slow without one
+      if (tf.getBackend() === 'cpu') throw new Error('გრაფიკული პროცესორი არ არის');     // far too slow without one
       let m = null;
       for (const u of CREPE_URLS) { try { m = await tf.loadLayersModel(u); break; } catch (e) { /* try the next copy */ } }
-      if (!m) throw new Error('model not loaded');
+      if (!m) throw new Error('მოდელი ვერ ჩაიტვირთა');
       const z = tf.zeros([1, 1024]);
       tf.tidy(() => m.predict(z).dataSync());                               // the first run prepares the GPU
       const t0 = performance.now();
       for (let i = 0; i < 3; i++) tf.tidy(() => m.predict(z).dataSync());
       z.dispose();
-      if ((performance.now() - t0) / 3 > 30) throw new Error('too slow on this computer');
+      if ((performance.now() - t0) / 3 > 30) throw new Error('ამ კომპიუტერზე ძალიან ნელია');
       CREPE.model = m; CREPE.state = 'ready';
     } catch (e) {
       CREPE.state = 'failed'; CREPE.why = e && e.message;
@@ -2952,8 +2957,8 @@ function loadCrepe() {
 }
 function showDetector() {
   const el = $('pdInfo');
-  if (el) el.textContent = { off: '', loading: 'Loading the CREPE pitch model…', ready: 'Pitch: CREPE neural network',
-    failed: 'Couldn’t start the CREPE pitch model (' + (CREPE.why || 'no internet?') + '). Using the basic detector.' }[CREPE.state];
+  if (el) el.textContent = { off: '', loading: 'იტვირთება CREPE ტონის მოდელი…', ready: 'ტონი: CREPE ნეირონული ქსელი',
+    failed: 'CREPE ტონის მოდელი ვერ ჩაირთო (' + (CREPE.why || 'ინტერნეტი არ არის?') + '). გამოიყენება მარტივი დეტექტორი.' }[CREPE.state];
 }
 // CREPE wants 1024 samples at 16 kHz (64 ms): take the newest stretch of the microphone frame,
 // filter off what 16 kHz can't hold, resample, and scale it to unit loudness. null when it's silence.
@@ -3035,7 +3040,7 @@ async function ensureMic() {
   const msg = $('singMsg');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     msg.className = 'msg bad';
-    msg.textContent = 'This browser can’t use the microphone for this page. Open the file in Chrome or Edge. If it still won’t ask, open it through a local server (see the note below).';
+    msg.textContent = 'ამ ბრაუზერს ამ გვერდისთვის მიკროფონის გამოყენება არ შეუძლია. გახსენით Chrome-ში ან Edge-ში, ან start.bat-ით.';
     return false;
   }
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -3055,8 +3060,8 @@ async function ensureMic() {
     micList();
   } catch (e) {
     msg.className = 'msg bad';
-    msg.textContent = e && e.name === 'NotFoundError' ? 'No microphone was found. Plug one in and press Play again.'
-      : 'Microphone access was blocked. Allow it from the icon in the address bar, then press Play again.';
+    msg.textContent = e && e.name === 'NotFoundError' ? 'მიკროფონი ვერ მოიძებნა. შეაერთეთ და კვლავ დააჭირეთ „დაკვრას“.'
+      : 'მიკროფონზე წვდომა დაბლოკილია. დაუშვით მისამართის ზოლის ხატულიდან და კვლავ დააჭირეთ „დაკვრას“.';
     return false;
   }
   const src = ctx.createMediaStreamSource(sing.stream);
@@ -3115,14 +3120,14 @@ async function micList() {
   const sel = $('singMic'), want = lsGet('pp.singMic') || '';
   const using = sing.stream && sing.stream.getAudioTracks()[0] ? sing.stream.getAudioTracks()[0].getSettings().deviceId : '';
   sel.textContent = '';
-  const def = document.createElement('option'); def.value = ''; def.textContent = 'Default'; sel.appendChild(def);
+  const def = document.createElement('option'); def.value = ''; def.textContent = 'ნაგულისხმევი'; sel.appendChild(def);
   devs.forEach((d, i) => {
     const o = document.createElement('option'); o.value = d.deviceId;
-    o.textContent = (d.label || 'Microphone ' + (i + 1)).replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '');
+    o.textContent = (d.label || 'მიკროფონი ' + (i + 1)).replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '');
     sel.appendChild(o);
   });
   sel.value = devs.some(d => d.deviceId === want) ? want : '';
-  sel.title = using && !want ? 'Now using: ' + ((devs.find(d => d.deviceId === using) || {}).label || 'the default microphone') : '';
+  sel.title = using && !want ? 'ახლა გამოიყენება: ' + ((devs.find(d => d.deviceId === using) || {}).label || 'ნაგულისხმევი მიკროფონი') : '';
 }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => micList());
 // the microphone is opened again with the other setting (headphones / speakers, or another microphone)
@@ -3134,7 +3139,7 @@ function micReset() {
 // How long a sound takes from the speakers or headphones to the singer and back through the microphone into
 // the page, in seconds. Browsers that report their output delay (most desktop ones) are trusted; phones often
 // report nothing or too little, and Bluetooth headphones add 0.15-0.3 s more, so there a typical phone value
-// is assumed. The "Line timing" slider adds or removes time on top, for the delay this can't know.
+// is assumed. The "ხაზის დრო" slider adds or removes time on top, for the delay this can't know.
 function singLatency() {
   const out = (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
@@ -3196,7 +3201,7 @@ function showLive(s) {
   if (now - sing.lastTxt < 90) return;
   sing.lastTxt = now;
   let st = statusOf(s);
-  $('lvT').textContent = s.tgt != null ? noteName(s.tgt) : 'rest';
+  $('lvT').textContent = s.tgt != null ? noteName(s.tgt) : 'პაუზა';
   const shown = s.sung != null ? (singAnyOct() && s.tgt != null ? s.disp : s.sung) : null;
   if (shown == null) sing.shownNote = null;
   else if (sing.shownNote == null || Math.abs(shown - sing.shownNote) > 0.65) sing.shownNote = Math.round(shown);
@@ -3210,7 +3215,7 @@ function showLive(s) {
     dot.className = 'dot ' + st;
     dot.style.left = (50 + Math.max(-100, Math.min(100, sing.meter)) / 2) + '%';
     dot.hidden = false;
-    lab.textContent = st === 'on' ? 'On pitch (' + (c > 0 ? '+' : '') + c + '¢)' : (c < 0 ? 'Sing higher ↑ ' : 'Sing lower ↓ ') + '(' + (c > 0 ? '+' : '') + c + '¢)';
+    lab.textContent = st === 'on' ? 'ზუსტად (' + (c > 0 ? '+' : '') + c + '¢)' : (c < 0 ? 'უფრო მაღლა ↑ ' : 'უფრო დაბლა ↓ ') + '(' + (c > 0 ? '+' : '') + c + '¢)';
   } else if (s.sung != null) {
     // no note in your part here: show the note you're singing and how close you are to it
     const raw = (s.sung - sing.shownNote) * 100;
@@ -3219,11 +3224,11 @@ function showLive(s) {
     dot.className = 'dot ' + (a <= t ? 'on' : a <= 2 * t ? 'near' : 'off');
     dot.style.left = (50 + Math.max(-100, Math.min(100, sing.meter)) / 2) + '%';
     dot.hidden = false;
-    lab.textContent = (s.idle ? '' : 'Rest · ') + 'you’re singing ' + noteName(sing.shownNote) + ' (' + (c > 0 ? '+' : '') + c + '¢)';
+    lab.textContent = (s.idle ? '' : 'პაუზა · ') + 'მღერით ' + noteName(sing.shownNote) + ' (' + (c > 0 ? '+' : '') + c + '¢)';
   } else {
     dot.hidden = true; sing.meter = null;
-    lab.textContent = s.idle ? (s.tgt != null ? 'Sing ' + noteName(s.tgt) + ' to check your starting note, or press Play' : 'Sing to see your pitch, or press Play')
-      : s.tgt == null ? 'Rest' : 'Waiting for your voice';
+    lab.textContent = s.idle ? (s.tgt != null ? 'იმღერეთ ' + noteName(s.tgt) + ' საწყისი ნოტის შესამოწმებლად, ან დააჭირეთ „დაკვრას“' : 'იმღერეთ ტონის სანახავად, ან დააჭირეთ „დაკვრას“')
+      : s.tgt == null ? 'პაუზა' : 'ველოდებით თქვენს ხმას';
   }
   lab.className = st || '';
 }
@@ -3261,25 +3266,25 @@ function singFinish() {
   const box = $('singResult');
   box.hidden = false;
   if (!r) {
-    $('rScore').textContent = '–'; $('rGrade').textContent = 'Nothing to score yet';
-    $('rStats').textContent = 'Press Play and sing along with your part, then finish.'; $('rBars').textContent = ''; $('rBest').textContent = ''; $('rBest').className = 'rbest';
+    $('rScore').textContent = '–'; $('rGrade').textContent = 'შესაფასებელი ჯერ არაფერია';
+    $('rStats').textContent = 'დააჭირეთ „დაკვრას“, იმღერეთ თქვენი ხმა და დაასრულეთ.'; $('rBars').textContent = ''; $('rBest').textContent = ''; $('rBest').className = 'rbest';
     singCelebrate(null, false);
     return;
   }
-  $('rGrade').textContent = r.score >= 90 ? 'Excellent!' : r.score >= 75 ? 'Well sung!' : r.score >= 50 ? 'Getting there' : 'Keep practising';
-  const t = Math.round(r.tendency), at = Math.abs(t), dir = t > 0 ? 'high' : 'low';
-  const lean = at < 10 ? 'No clear tendency to sing sharp or flat.'
-    : at < 70 ? 'You tend to sing a little ' + dir + ' (about ' + at + ' cents ' + (t > 0 ? 'sharp' : 'flat') + ').'
-    : 'You sang about ' + (Math.round(at / 100) <= 1 ? 'a semitone' : Math.round(at / 100) + ' semitones') + ' too ' + dir + ' overall. Check you are starting on the right note.';
+  $('rGrade').textContent = r.score >= 90 ? 'შესანიშნავია!' : r.score >= 75 ? 'კარგად იმღერეთ!' : r.score >= 50 ? 'თითქმის' : 'ივარჯიშეთ კიდევ';
+  const t = Math.round(r.tendency), at = Math.abs(t), dir = t > 0 ? 'მაღლა' : 'დაბლა';
+  const lean = at < 10 ? 'მაღლა ან დაბლა მღერის აშკარა მიდრეკილება არ ჩანს.'
+    : at < 70 ? 'ოდნავ ' + dir + ' მღერით (დაახლოებით ' + at + ' ცენტით).'
+    : 'მთლიანად დაახლოებით ' + (Math.round(at / 100) <= 1 ? 'ნახევარი ტონით' : Math.round(at / 100) + ' ნახევარტონით') + ' ' + dir + ' მღეროდით. შეამოწმეთ, სწორ ნოტზე იწყებთ თუ არა.';
   $('rStats').textContent = r.sang < 0.05
-    ? 'We didn\u2019t hear you sing. Check that the right microphone is selected and that it isn\u2019t muted, then try again.'
-    : 'You sang ' + Math.round(r.sang * 100) + '% of your notes and were on pitch ' + Math.round(r.onWhenSinging * 100) + '% of the time you sang. ' + lean;
+    ? 'თქვენი სიმღერა არ გაისმა. შეამოწმეთ, სწორი მიკროფონია თუ არა არჩეული და ხომ არ არის დადუმებული, და სცადეთ თავიდან.'
+    : 'იმღერეთ ნოტების ' + Math.round(r.sang * 100) + '%, ხოლო მღერისას დროის ' + Math.round(r.onWhenSinging * 100) + '% ზუსტად იყავით. ' + lean;
   const bx = $('rBars'); bx.textContent = '';
   if (r.weak.length && r.sang >= 0.05) {
-    const lab = document.createElement('span'); lab.className = 'note'; lab.textContent = 'Practise:'; bx.appendChild(lab);
+    const lab = document.createElement('span'); lab.className = 'note'; lab.textContent = 'სავარჯიშოდ:'; bx.appendChild(lab);
     r.weak.forEach(([i, p]) => {
       const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'small';
-      bt.textContent = 'Bar ' + (i + 1) + ' · ' + Math.round(p * 100) + '%';
+      bt.textContent = 'ტაქტი ' + (i + 1) + ' · ' + Math.round(p * 100) + '%';
       bt.addEventListener('click', () => { newTake(); $('singResult').hidden = true; seekTo(barStart[i]); });
       bx.appendChild(bt);
     });
@@ -3288,7 +3293,7 @@ function singFinish() {
   const best = +(lsGet(key) || 0);
   if (r.score > best) lsSet(key, String(r.score));
   const isBest = r.score > best && best > 0;
-  $('rBest').textContent = isBest ? 'New best! (was ' + best + ')' : 'Best: ' + Math.max(best, r.score);
+  $('rBest').textContent = isBest ? 'ახალი რეკორდი! (იყო ' + best + ')' : 'რეკორდი: ' + Math.max(best, r.score);
   $('rBest').className = 'rbest' + (isBest ? ' new' : '');
   singCelebrate(r.sang < 0.05 ? 0 : r.score, isBest);
 }
@@ -3384,7 +3389,7 @@ $('singOct').addEventListener('change', () => { newTake(); draw(); });
 micList();
 $('singMic').addEventListener('change', e => { lsSet('pp.singMic', e.target.value); micReset(); });
 $('singAdj').value = lsGet('pp.singAdj') || 0;
-const singAdjShow = () => { const v = singAdj(); $('singAdjOut').textContent = (v > 0 ? '+' : '') + v + ' ms'; };
+const singAdjShow = () => { const v = singAdj(); $('singAdjOut').textContent = (v > 0 ? '+' : '') + v + ' მწ'; };
 singAdjShow();
 $('singAdj').addEventListener('input', () => { singAdjShow(); lsSet('pp.singAdj', String(singAdj())); });
 $('singAdj').addEventListener('dblclick', () => { $('singAdj').value = 0; singAdjShow(); lsSet('pp.singAdj', '0'); });
@@ -3437,7 +3442,7 @@ function setPicked(list) {
     li.append(sp); ul.appendChild(li);
   });
   $('read').disabled = !picked.length || !canRead();
-  if (list.length && picked.length < list.length) { $('readMsg').className = 'msg'; $('readMsg').textContent = 'Only pictures and MusicXML files are used, up to ' + max + ' per reading.'; }
+  if (list.length && picked.length < list.length) { $('readMsg').className = 'msg'; $('readMsg').textContent = 'გამოიყენება მხოლოდ სურათები და MusicXML ფაილები, მაქსიმუმ ' + max + ' ერთ ჯერზე.'; }
 }
 $('pick').addEventListener('click', e => { e.stopPropagation(); $('file').click(); });
 $('drop').addEventListener('click', () => $('file').click());
@@ -3448,25 +3453,25 @@ $('file').addEventListener('change', e => setPicked(e.target.files));
 $('drop').addEventListener('drop', e => setPicked(e.dataTransfer.files));
 
 const ERR = {
-  not_granted: 'Reading pictures needs your permission to use Claude on this page. Reload the page to be asked again.',
-  sampling_disabled: 'Claude is not available for this account.',
-  rate_limited: 'Too many requests right now. Wait a minute and press Read score again.',
-  session_expired: 'Your session expired. Sign in again and retry.',
-  image_rejected: 'That picture could not be used. Try a PNG or JPEG under 20 MB.',
-  invalid_json: 'Claude answered, but not in a form the player can use. Press Read score to try again, or crop the picture to fewer staves.',
-  refused: 'Claude declined to read this picture.',
-  empty_completion: 'Claude returned nothing. Try a clearer picture.',
-  images_unavailable: 'Reading pictures is not available in this view.',
-  upstream_error: 'The connection to Claude failed. Press Read score to try again.',
-  http_401: 'The API key was refused. Check it and save it again.',
-  http_403: 'This API key isn’t allowed to use that model.',
-  http_400: 'The request was rejected. Try fewer or smaller pictures.',
-  http_413: 'The pictures are too large. Try fewer pages at a time.',
-  http_429: 'Too many requests or no credit left on this API key. Wait a minute or check your Anthropic account.',
-  http_529: 'Claude is busy right now. Try again in a minute.',
-  network: 'Couldn’t reach the Anthropic API. Check your internet connection.',
-  svg_bad: 'This SVG file couldn’t be drawn. Export the score as a PNG instead, or try another SVG export.',
-  svg_size: 'This SVG file has no size or viewBox, so it can’t be drawn. Export it again with a size, or as a PNG.'
+  not_granted: 'სურათების წასაკითხად Claude-ის გამოყენების ნებართვაა საჭირო. გადატვირთეთ გვერდი, რომ კვლავ გკითხოთ.',
+  sampling_disabled: 'Claude ამ ანგარიშისთვის მიუწვდომელია.',
+  rate_limited: 'ახლა ძალიან ბევრი მოთხოვნაა. მოიცადეთ წუთი და კვლავ დააჭირეთ „ნოტების წაკითხვას“.',
+  session_expired: 'სესიას ვადა გაუვიდა. შედით თავიდან და სცადეთ.',
+  image_rejected: 'სურათის გამოყენება ვერ მოხერხდა. სცადეთ PNG ან JPEG, 20 MB-მდე.',
+  invalid_json: 'Claude-მა უპასუხა, მაგრამ გამოუსადეგარი ფორმით. სცადეთ თავიდან, ან სურათი ნაკლებ სტრიქონზე ამოჭერით.',
+  refused: 'Claude-მა ამ სურათის წაკითხვაზე უარი თქვა.',
+  empty_completion: 'Claude-მა არაფერი დააბრუნა. სცადეთ უფრო მკაფიო სურათი.',
+  images_unavailable: 'სურათების წაკითხვა ამ ხედში მიუწვდომელია.',
+  upstream_error: 'Claude-თან კავშირი ვერ დამყარდა. სცადეთ თავიდან.',
+  http_401: 'API გასაღები უარყოფილია. შეამოწმეთ და კვლავ შეინახეთ.',
+  http_403: 'ამ API გასაღებს ამ მოდელის გამოყენების უფლება არ აქვს.',
+  http_400: 'მოთხოვნა უარყოფილია. სცადეთ ნაკლები ან პატარა სურათები.',
+  http_413: 'სურათები ძალიან დიდია. სცადეთ ნაკლები გვერდი ერთად.',
+  http_429: 'ძალიან ბევრი მოთხოვნაა, ან API გასაღებზე კრედიტი ამოიწურა. მოიცადეთ ან შეამოწმეთ Anthropic ანგარიში.',
+  http_529: 'Claude ახლა დაკავებულია. სცადეთ ერთ წუთში.',
+  network: 'Anthropic API მიუწვდომელია. შეამოწმეთ ინტერნეტი.',
+  svg_bad: 'SVG ფაილის დახატვა ვერ მოხერხდა. გაიტანეთ ნოტები PNG-ად.',
+  svg_size: 'SVG ფაილს ზომა ან viewBox არ აქვს. გაიტანეთ თავიდან ზომით, ან PNG-ად.'
 };
 
 // Claude can't read SVG files, so they're drawn into a PNG first, 2000 px on the long side. The drawing is
@@ -3507,7 +3512,7 @@ async function musicXmlText(buf) {
   const v = new DataView(buf), td = new TextDecoder();
   let e = -1;
   for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { e = i; break; }
-  if (e < 0) throw new Error('This .mxl file is damaged.');
+  if (e < 0) throw new Error('.mxl ფაილი დაზიანებულია.');
   const files = {};
   for (let k = 0, n = v.getUint16(e + 10, true), p = v.getUint32(e + 16, true); k < n && v.getUint32(p, true) === 0x02014b50; k++) {
     const nl = v.getUint16(p + 28, true);
@@ -3519,21 +3524,21 @@ async function musicXmlText(buf) {
     if (!f) return null;
     const a = f.off + 30 + v.getUint16(f.off + 26, true) + v.getUint16(f.off + 28, true), data = u8.subarray(a, a + f.size);
     if (f.method === 0) return td.decode(data);
-    if (f.method !== 8) throw new Error('This .mxl file is packed in a way the player can’t open. Export it as uncompressed MusicXML.');
+    if (f.method !== 8) throw new Error('.mxl ფაილი ისეა შეკუმშული, რომ ვერ იხსნება. გაიტანეთ შეუკუმშავ MusicXML-ად.');
     return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
   };
   const cont = await read('META-INF/container.xml');
   let main = cont && (/full-path="([^"]+)"/.exec(cont) || [])[1];
   if (!main || !files[main]) main = Object.keys(files).find(k => !/^META-INF\//.test(k) && /\.(xml|musicxml)$/i.test(k));
-  if (!main) throw new Error('No score was found inside this .mxl file.');
+  if (!main) throw new Error('.mxl ფაილში ნოტები ვერ მოიძებნა.');
   return read(main);
 }
 function musicXmlToRaw(text) {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   const root = doc.documentElement;
-  if (doc.getElementsByTagName('parsererror').length || !root) throw new Error('This MusicXML file could not be read.');
-  if (root.nodeName === 'score-timewise') throw new Error('This MusicXML file is “timewise”. Export it again as ordinary (partwise) MusicXML.');
-  if (root.nodeName !== 'score-partwise') throw new Error('This file isn’t a MusicXML score.');
+  if (doc.getElementsByTagName('parsererror').length || !root) throw new Error('MusicXML ფაილი ვერ წაიკითხა.');
+  if (root.nodeName === 'score-timewise') throw new Error('MusicXML ფაილი „timewise“ ფორმატშია. გაიტანეთ ჩვეულებრივ (partwise) MusicXML-ად.');
+  if (root.nodeName !== 'score-partwise') throw new Error('ეს MusicXML ნოტები არ არის.');
   const kid = (el, n) => { for (const c of el.children) if (c.nodeName === n) return c; return null; };
   const kids = (el, n) => [...el.children].filter(c => c.nodeName === n);
   const val = (el, n) => { const c = el && kid(el, n); return c ? c.textContent.trim() : ''; };
@@ -3590,16 +3595,16 @@ function musicXmlToRaw(text) {
     });
   });
   const nBars = barLen.length;
-  if (!nBars) throw new Error('This MusicXML file holds no bars.');
+  if (!nBars) throw new Error('MusicXML ფაილში ტაქტები არ არის.');
   const fmt = x => String(+x.toFixed(3));
   const list = [...lanes.values()].filter(l => l.notes).sort((a, b) => a.pi - b.pi || a.staff - b.staff || a.voice - b.voice);
-  if (!list.length) throw new Error('This MusicXML file holds no notes.');
+  if (!list.length) throw new Error('MusicXML ფაილში ნოტები არ არის.');
   const perPart = {};
   list.forEach(l => { perPart[l.pi] = (perPart[l.pi] || 0) + 1; });
   const seen = {};
   const voices = list.map(l => {
     seen[l.pi] = (seen[l.pi] || 0) + 1;
-    const base = partNames[kids(root, 'part')[l.pi].getAttribute('id')] || 'Part ' + (l.pi + 1);
+    const base = partNames[kids(root, 'part')[l.pi].getAttribute('id')] || 'ხმა ' + (l.pi + 1);
     const bars = [];
     for (let bi = 0; bi < nBars; bi++) {
       const len = barLen[bi] || 1, evs = (l.bars[bi] || []).slice().sort((a, b) => a.start - b.start), out = [];
@@ -3620,7 +3625,7 @@ function musicXmlToRaw(text) {
   });
   const top = voices.find(v => v.lyr.some(Boolean)), title = (root.getElementsByTagName('work-title')[0] || root.getElementsByTagName('movement-title')[0] || {}).textContent;
   return {
-    title: (title || '').trim() || 'Untitled score', subtitle: '', tempo: Math.round(tempo) || 72, repeatTimes: 1,
+    title: (title || '').trim() || 'უსათაურო', subtitle: '', tempo: Math.round(tempo) || 72, repeatTimes: 1,
     voices: voices.map(({ name, octaveShift, bars }) => ({ name, octaveShift, bars })),
     breathAfter: [...breath].sort((a, b) => a - b), fermataBars: [...fermata].sort((a, b) => a - b),
     lyrics: top ? Array.from({ length: nBars }, (_, i) => (top.lyr[i] || []).join('').trim()) : [],
@@ -3711,24 +3716,24 @@ $('read').addEventListener('click', async () => {
       const pages = [];
       for (const f of picked) pages.push(musicXmlToRaw(await musicXmlText(await f.arrayBuffer())));
       raw = joinPages(pages);
-      from = 'Loaded from MusicXML';
+      from = 'ჩაიტვირთა MusicXML-დან';
     } else {
-      if (picked.some(isMusicXml)) throw new Error('Load MusicXML files on their own, without pictures.');
-      msg.textContent = 'Claude is reading the score. This usually takes one to two minutes.';
+      if (picked.some(isMusicXml)) throw new Error('MusicXML ფაილები ცალკე ჩატვირთეთ, სურათების გარეშე.');
+      msg.textContent = 'Claude ნოტებს კითხულობს. ჩვეულებრივ ერთი-ორი წუთი სჭირდება.';
       const imgs = await Promise.all(picked.map(f => isSvg(f) ? svgToPng(f) : f));
-      from = 'Read from your picture';
+      from = 'წაკითხულია თქვენი სურათიდან';
       raw = sample
       ? await sample.json(PROMPT, {
         images: imgs, signal: ctl.signal, modelTier: tiers && !tiers.includes('complex') ? 'default' : 'complex',
-        onText: ({ text }) => { msg.textContent = 'Claude is writing the transcription (' + text.length + ' characters)…'; }
+        onText: ({ text }) => { msg.textContent = 'Claude წერს ჩანაწერს (' + text.length + ' სიმბოლო)…'; }
       })
       : await apiJSON(PROMPT, imgs, ctl.signal);
     }
-    msg.textContent = loadRaw(raw, from) + (from === 'Loaded from MusicXML' ? '' : ' Listen with the score beside you and correct any wrong note in editing mode.');
+    msg.textContent = loadRaw(raw, from) + (from === 'ჩაიტვირთა MusicXML-დან' ? '' : ' მოუსმინეთ ნოტების გვერდით და შეცდომები რედაქტირების რეჟიმში გაასწორეთ.');
     ed.project = null; ed.dirty = true; $('projName').value = ''; songKeyLoaded = null;
   } catch (e) {
     msg.className = 'msg bad';
-    if (e && (e.code === 'cancelled' || e.name === 'AbortError')) { msg.className = 'msg'; msg.textContent = 'Stopped.'; }
+    if (e && (e.code === 'cancelled' || e.name === 'AbortError')) { msg.className = 'msg'; msg.textContent = 'შეჩერდა.'; }
     else if (e && e.message && !e.code) msg.textContent = e.message;
     else msg.textContent = ERR[e && e.code] || (e && /^http_5/.test(e.code) ? ERR.http_529 : ERR.upstream_error);
   } finally {
@@ -3739,7 +3744,7 @@ $('stopRead').addEventListener('click', () => { if (readCtl) readCtl.abort(); })
 
 // API key form (only when this page runs outside Claude)
 function showKeyState() {
-  $('keySaved').textContent = API.key ? 'A key is saved in this browser (…' + API.key.slice(-4) + ').' : 'No key saved yet.';
+  $('keySaved').textContent = API.key ? 'ამ ბრაუზერში შენახულია გასაღები (…' + API.key.slice(-4) + ').' : 'გასაღები ჯერ არ არის შენახული.';
   $('keyForget').hidden = !API.key;
   $('read').disabled = !picked.length || !canRead();
 }
@@ -3782,10 +3787,10 @@ $('keyForget').addEventListener('click', () => {
 // index.html?studio) is the full app: reading scores, the transcription, editing mode and projects.
 // The library is songs.json next to this page ({ songs: [score, …] }); no song is built into this file.
 var STUDIO = /[?&]studio\b/.test(location.search);
-const BUILD = '17 Nov 2026, 01:10';   // shown in the header, to see which version a browser has
+const BUILD = '4 Dec 2026, 20:40';   // shown in the header, to see which version a browser has
 document.body.classList.toggle('studio', STUDIO);
-$('appName').textContent = (STUDIO ? 'Polyphony studio' : 'Polyphony player') + ' \u00B7 build ' + BUILD;
-if (STUDIO) document.title = 'Polyphony Studio';
+$('appName').textContent = (STUDIO ? 'პოლიფონიის სტუდია' : 'პოლიფონიის ფლეიერი') + ' \u00B7 ვერსია ' + BUILD;
+if (STUDIO) document.title = 'პოლიფონიის სტუდია';
 let library = [];
 function songKey(r) { return String(r && r.title || '').trim().toLowerCase(); }
 function showLibrary() {
@@ -3794,7 +3799,7 @@ function showLibrary() {
   library.forEach((sg, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'song'; b.dataset.i = i;
     b.setAttribute('aria-pressed', String(songKey(sg) === cur));
-    const t = document.createElement('b'); t.textContent = sg.title || 'Untitled';
+    const t = document.createElement('b'); t.textContent = sg.title || 'უსათაურო';
     const st = document.createElement('span'); st.textContent = sg.subtitle || '';
     b.append(t); if (sg.subtitle) b.append(st);
     box.appendChild(b);
@@ -3803,9 +3808,9 @@ function showLibrary() {
 function chooseSong(i) {
   const sg = library[i];
   if (!sg) return;
-  if (STUDIO && ed.dirty && !confirm('Open “' + sg.title + '”? Unsaved changes to the current score will be lost.')) return;
-  try { $('libMsg').className = 'msg'; $('libMsg').textContent = ''; loadRaw(sg, 'Loaded'); }
-  catch (e) { $('libMsg').className = 'msg bad'; $('libMsg').textContent = 'This song could not be loaded: ' + (e && e.message || 'unknown error'); return; }
+  if (STUDIO && ed.dirty && !confirm('გაიხსნას „' + sg.title + '“? მიმდინარე შეუნახავი ცვლილებები დაიკარგება.')) return;
+  try { $('libMsg').className = 'msg'; $('libMsg').textContent = ''; loadRaw(sg, 'ჩაიტვირთა'); }
+  catch (e) { $('libMsg').className = 'msg bad'; $('libMsg').textContent = 'სიმღერა ვერ ჩაიტვირთა: ' + (e && e.message || 'უცნობი შეცდომა'); return; }
   if (STUDIO) { ed.project = null; ed.dirty = false; $('projName').value = ''; projMsg(''); }
   songKeyLoaded = songKey(sg);
   lsSet('pp.song', songKey(sg));
@@ -3833,11 +3838,11 @@ async function loadLibrary() {
     chooseSong(i >= 0 ? i : 0);
   } else {
     library = [];
-    $('title').textContent = 'No song loaded';
+    $('title').textContent = 'სიმღერა არ არის ჩატვირთული';
     $('libMsg').className = 'msg bad';
     $('libMsg').textContent = location.protocol === 'file:'
-      ? 'The songs are in songs.json, and a page opened from a folder can’t read that file by itself. Open the app from its web address' + (STUDIO ? ', or press “Open songs.json” here (Chrome or Edge), or press Save once to choose the file.' : ', or open the studio in Chrome or Edge and choose songs.json there.')
-      : 'The songs (songs.json) could not be loaded. Check the internet connection and reload the page.';
+      ? 'სიმღერები songs.json-შია, საქაღალდიდან გახსნილ გვერდს კი მისი წაკითხვა არ შეუძლია. გახსენით აპი ვებმისამართიდან ან start.bat-ით' + (STUDIO ? ', ან დააჭირეთ „songs.json-ის გახსნას“ (Chrome ან Edge), ან ერთხელ „შენახვას“ ფაილის ასარჩევად.' : ', ან გახსენით სტუდია Chrome-ში ან Edge-ში და იქ აირჩიეთ songs.json.')
+      : 'სიმღერები (songs.json) ვერ ჩაიტვირთა. შეამოწმეთ ინტერნეტი და გადატვირთეთ გვერდი.';
   }
   showLibrary();
 }
@@ -3845,7 +3850,7 @@ async function loadLibrary() {
 function userConnectButton() {
   if ($('userConnect')) return;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'small'; b.id = 'userConnect';
-  b.textContent = 'Show saved songs';
+  b.textContent = 'შენახული სიმღერების ჩვენება';
   b.addEventListener('click', async () => {
     try {
       const h = await songsFile(true);
@@ -3854,7 +3859,7 @@ function userConnectButton() {
       const want = lsGet('pp.song'), i = library.findIndex(x => songKey(x) === want);
       if (library.length) chooseSong(i >= 0 ? i : 0);
       showLibrary();
-    } catch (e) { $('libMsg').className = 'msg bad'; $('libMsg').textContent = 'Couldn’t read songs.json: ' + (e && e.message || e); }
+    } catch (e) { $('libMsg').className = 'msg bad'; $('libMsg').textContent = 'songs.json ვერ წაიკითხა: ' + (e && e.message || e); }
   });
   $('songList').after(b);
 }
@@ -3866,13 +3871,13 @@ async function libAdd() {
   let lib = null;
   try { const r = await fetch('songs.json', { cache: 'no-store' }); if (r.ok) lib = await r.json(); } catch (e) { /* opened as a file */ }
   if (!lib) {
-    projMsg('Choose the current songs.json from the app folder, so the other songs are kept.');
+    projMsg('აირჩიეთ მიმდინარე songs.json აპის საქაღალდიდან, რომ სხვა სიმღერები შენარჩუნდეს.');
     lib = await new Promise(res => {
       const inp = $('libFile');
       inp.onchange = async () => { const f = inp.files[0]; inp.value = ''; if (!f) return res(null); try { res(JSON.parse(await f.text())); } catch (e) { res(null); } };
       inp.click();
     });
-    if (!lib) { projMsg('No library file was read, so nothing was added.', true); return; }
+    if (!lib) { projMsg('სიმღერების ფაილი არ წაიკითხა, ამიტომ არაფერი დაემატა.', true); return; }
   }
   const songs = Array.isArray(lib.songs) ? lib.songs : [];
   const i = songs.findIndex(x => songKey(x) === songKey(raw));
@@ -3882,7 +3887,7 @@ async function libAdd() {
   a.download = 'songs.json'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   library = songs; showLibrary();
-  projMsg((i >= 0 ? 'Updated “' : 'Added “') + raw.title + '” (' + songs.length + ' songs). Replace songs.json in the app folder with the downloaded file, then commit and push.');
+  projMsg((i >= 0 ? 'განახლდა „' : 'დაემატა „') + raw.title + '” (' + songs.length + ' სიმღერა). ჩაანაცვლეთ songs.json ჩამოტვირთული ფაილით.');
 }
 $('libAdd').addEventListener('click', libAdd);
 
@@ -3891,22 +3896,22 @@ $('libAdd').addEventListener('click', libAdd);
 // and editing mode switched on to draw or sing the notes in. Save adds it to songs.json.
 $('nsCreate').addEventListener('click', () => {
   const title = $('nsTitle').value.trim();
-  if (!title) { $('readMsg').className = 'msg bad'; $('readMsg').textContent = 'Give the new song a title first.'; $('nsTitle').focus(); return; }
-  if (ed.dirty && !confirm('Start “' + title + '”? Unsaved changes to the current song will be lost.')) return;
+  if (!title) { $('readMsg').className = 'msg bad'; $('readMsg').textContent = 'ჯერ ახალ სიმღერას სათაური მიეცით.'; $('nsTitle').focus(); return; }
+  if (ed.dirty && !confirm('დაიწყოს „' + title + '“? მიმდინარე სიმღერის შეუნახავი ცვლილებები დაიკარგება.')) return;
   const beats = +$('nsBeats').value || 4, nb = Math.max(1, Math.min(200, Math.round(+$('nsBars').value) || 16));
   const tempo = Math.max(40, Math.min(160, Math.round(+$('nsTempo').value) || 72));
   const raw = { title, subtitle: '', tempo, repeatTimes: 1,
-    voices: $('nsVoices').value.split('|').map(name => ({ name, octaveShift: /tenor/i.test(name) ? -12 : 0, bars: Array(nb).fill('r:' + beats) })),
+    voices: $('nsVoices').value.split('|').map(name => ({ name, octaveShift: /tenor|პირველ|მეორე/i.test(name) ? -12 : 0, bars: Array(nb).fill('r:' + beats) })),
     breathAfter: [], fermataBars: [] };
   if (session) pausePlay();
   $('readMsg').className = 'msg';
-  $('readMsg').textContent = loadRaw(raw, 'New song');
+  $('readMsg').textContent = loadRaw(raw, 'ახალი სიმღერა');
   showPos(0);
   songKeyLoaded = null; ed.project = null; ed.dirty = true;
   setEditing(true);
   edSetTool('draw');
   $('nsTitle').value = '';
-  projMsg('“' + title + '” is new and not saved yet. Draw the notes in (Draw tool), or choose a part and sing it in with Record and “New notes”. Save adds it to the songs.');
+  projMsg('“' + title + '“ ახალია და ჯერ არ არის შენახული. ჩახატეთ ნოტები („ხატვა“), ან აირჩიეთ ხმა და ჩაიმღერეთ „ჩაწერით“ და „ახალი ნოტებით“. „შენახვა“ მას სიმღერებს დაუმატებს.');
   $('editOn').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 // renaming the open song: Save then replaces it under its new title (songKeyLoaded still points at it)
@@ -3915,7 +3920,7 @@ $('songTitle').addEventListener('change', e => {
   if (!t || !curRaw) { e.target.value = curRaw ? curRaw.title : ''; return; }
   if (ed.on && ed.model) edChange(() => { ed.model.meta.title = t; });
   else { rebuildKeeping(Object.assign({}, curRaw, { title: t })); ed.dirty = true; }
-  projMsg('Renamed to “' + t + '”. Press Save to keep it.');
+  projMsg('სახელი შეიცვალა: „' + t + '“. შესანახად დააჭირეთ „შენახვას“.');
 });
 
 /* ---------- export: sheet music for piano (MusicXML) ---------- */
@@ -3953,15 +3958,50 @@ function mxKey() {
   });
   return best;
 }
+// Which voices the PDFs hold: a tick box per voice next to the export buttons, all ticked at first. Unticked
+// voices are remembered by name for this visit, so they stay off while the song is edited; at least one
+// voice always stays ticked.
+var expOff = new Set();
+function exportVoicesUI() {
+  const box = $('expVoices');
+  if (!box || !piece) return;
+  box.textContent = '';
+  const lab = document.createElement('span'); lab.className = 'lab'; lab.textContent = 'გატანა'; box.appendChild(lab);
+  piece.voices.forEach((v, vi) => {
+    const l = document.createElement('label'); l.className = 'chk';
+    const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !expOff.has(v.name); c.dataset.v = vi;
+    c.addEventListener('change', () => {
+      if (!c.checked && exportVoices().length === 0) { c.checked = true; return; }   // never none
+      if (c.checked) expOff.delete(v.name); else expOff.add(v.name);
+    });
+    l.append(c, ' ' + v.name); box.appendChild(l);
+  });
+  if (!exportVoices().length) { expOff.clear(); exportVoicesUI(); }
+}
+function exportVoices() { return piece ? piece.voices.map((v, i) => i).filter(i => !expOff.has(piece.voices[i].name)) : []; }
+// " (Tenor I, Bass)" for a file name when not every voice is in it
+function exportVoicesTag() { const vs = exportVoices(); return vs.length === piece.voices.length ? '' : ' (' + vs.map(i => piece.voices[i].name).join(', ') + ')'; }
+// Both PDF exports start a new line after every pause: before a bar that follows a bar ending in silence in
+// all voices, or a breath mark. Returns the bar indexes (from 0) that begin a line.
+function exportBreaks(nB) {
+  const out = new Set();
+  for (let b = 1; b < nB; b++) {
+    const quiet = exportVoices().map(i => piece.voices[i]).every(v => { const bar = (v.bars[b - 1] || []).slice().sort((x, y) => x.off - y.off); return !bar.length || bar[bar.length - 1].rest; });
+    if (quiet || piece.breath.has(b)) out.add(b);
+  }
+  return out;
+}
 function pianoScoreXml() {
   const P = piece, nB = Math.max(1, barStart.filter(x => x < END_TL - 1e-6).length), fifths = mxKey(), names = fifths < 0 ? MX_FLAT : MX_SHARP;
+  const breaks = exportBreaks(nB);
   const keyAlter = {};                             // what the key signature does to each letter
   'FCGDAEB'.split('').forEach((st, i) => { keyAlter[st] = fifths > i ? 1 : 0; });
   'BEADGCF'.split('').forEach((st, i) => { if (-fifths > i) keyAlter[st] = -1; });
   // lines of the score: every voice has its own staff, except the basses, which share one (stems up / down)
   const groups = [];
   let basses = null;
-  P.voices.forEach((v, vi) => {
+  exportVoices().forEach(vi => {
+    const v = P.voices[vi];
     if (/bass|bani|ბან/i.test(v.name)) { if (!basses) { basses = []; groups.push(basses); } basses.push(vi); }
     else groups.push([vi]);
   });
@@ -3972,7 +4012,7 @@ function pianoScoreXml() {
     if (g.every(vi => P.voices[vi].shift - (P.transpose || 0) <= -12)) return '<sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change>';
     return g.reduce((x, vi) => x + avgOf(vi), 0) / g.length >= 57 ? '<sign>G</sign><line>2</line>' : '<sign>F</sign><line>4</line>';
   };
-  const partName = g => g.length > 1 ? 'Bass' : P.voices[g[0]].name;
+  const partName = g => g.length > 1 ? 'ბანი' : P.voices[g[0]].name;
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0">\n'
     + ' <work><work-title>' + mxEsc(P.title) + '</work-title></work>\n'
     + ' <identification>' + (P.subtitle ? '<creator type="composer">' + mxEsc(P.subtitle) + '</creator>' : '') + '<encoding><software>Polyphony Studio</software></encoding></identification>\n'
@@ -3984,7 +4024,7 @@ function pianoScoreXml() {
     for (let bi = 0; bi < nB; bi++) {
       const len = lenOf(P.voices[0].bars[bi]), barDiv = Math.max(MX_DIV / 4, Math.round(len * MX_DIV));
       const whole = Math.abs(len - Math.round(len)) < 1e-3, time = whole ? Math.round(len) + '/4' : Math.round(len * 2) + '/8';
-      xml += '  <measure number="' + (bi + 1) + '">\n';
+      xml += '  <measure number="' + (bi + 1) + '">\n' + (breaks.has(bi) ? '   <print new-system="yes"/>\n' : '');
       if (bi === 0 || time !== lastTime) {
         xml += '   <attributes>' + (bi === 0 ? '<divisions>' + MX_DIV + '</divisions><key><fifths>' + fifths + '</fifths></key>' : '')
           + '<time><beats>' + time.split('/')[0] + '</beats><beat-type>' + time.split('/')[1] + '</beat-type></time>'
@@ -4045,17 +4085,6 @@ function pianoScoreXml() {
   });
   return xml + '</score-partwise>\n';
 }
-$('pianoExport').addEventListener('click', () => {
-  if (!piece || piece.audio) return;
-  let xml;
-  try { xml = pianoScoreXml(); } catch (e) { projMsg('The piano score could not be made: ' + (e && e.message || e), true); return; }
-  const name = exportName();
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' }));
-  a.download = name + ' (piano).musicxml'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  projMsg('Downloaded “' + name + ' (piano).musicxml”. Open it in MuseScore (free) or other notation software to see and print the notes.');
-});
 
 /* ---------- export: the piano score as a PDF ---------- */
 // The MusicXML from pianoScoreXml() is engraved by OpenSheetMusicDisplay (1.9.0, loaded from a CDN when the
@@ -4063,17 +4092,18 @@ $('pianoExport').addEventListener('click', () => {
 // JPEGs become the pages of a PDF written here (pdfFromJpegs). Pictures, not text: that way the words come
 // out in any alphabet without putting a font into the file.
 const OSMD_URLS = ['https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.9.0/build/opensheetmusicdisplay.min.js', 'https://unpkg.com/opensheetmusicdisplay@1.9.0/build/opensheetmusicdisplay.min.js'];
-// pages: [{ jpeg: Uint8Array, w, h }] (pixels) -> the bytes of a PDF with one A4 page per picture
+// pages: [{ jpeg: Uint8Array, w, h }] (pixels) -> the bytes of a PDF with one A4 page per picture (lying when wider than tall)
 function pdfFromJpegs(pages, title) {
   const enc = new TextEncoder(), parts = [], offs = [];
   let len = 0;
   const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
   const obj = (n, body) => { offs[n] = len; put(n + ' 0 obj\n'); body(); put('\nendobj\n'); };
-  const PW = 595.28, PH = 841.89, n = pages.length, info = 3 + 3 * n;
+  const n = pages.length, info = 3 + 3 * n;
   put('%PDF-1.4\n%âãÏÓ\n');
   obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
   obj(2, () => put('<< /Type /Pages /Count ' + n + ' /Kids [' + pages.map((_, i) => (3 + 3 * i) + ' 0 R').join(' ') + '] >>'));
   pages.forEach((p, i) => {
+    const land = p.w > p.h, PW = land ? 841.89 : 595.28, PH = land ? 595.28 : 841.89;   // A4, upright or lying
     const pg = 3 + 3 * i, draw = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
     obj(pg, () => put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 ' + (pg + 2) + ' 0 R >> >> /Contents ' + (pg + 1) + ' 0 R >>'));
     obj(pg + 1, () => put('<< /Length ' + draw.length + ' >>\nstream\n' + draw + '\nendstream'));
@@ -4091,17 +4121,162 @@ function pdfFromJpegs(pages, title) {
   parts.forEach(b => { out.set(b, o); o += b.length; });
   return out;
 }
-function exportName() { return String(piece.title || 'song').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'song'; }
+/* ---------- export: the song as lines (PDF) ---------- */
+// For singers who don't read notes: A4 pages lying sideways, the song in rows of whole bars. Every voice has a
+// band of its own; each note is a coloured bar at its height (one step per semitone), with its name on it,
+// joined to the next note by a line, so the shape of the tune can be followed; the words sit under their
+// notes, the beats are faint lines and the bars are numbered. Pitches are the sounding ones. Drawn here on
+// canvases and written with pdfFromJpegs, no library and no internet needed.
+const LN_COLS = ['#b5432b', '#1f6f8b', '#6b4fa0', '#9a7400'];
+function linesPages() {
+  const P = piece, nB = Math.max(1, barStart.filter(x => x < END_TL - 1e-6).length), total = plainP[nB], breaks = exportBreaks(nB);
+  const W = 2480, H = 1754, M = 90, LAB = 120, AV = W - 2 * M - LAB, X0 = M + LAB;
+  const ink = '#1a2226', muted = '#5c6a70', line = '#cfd6d9', fam = cssVar('--font-body') || 'sans-serif';
+  // each voice's notes in plain beats, sounding pitch, ties joined
+  const V = exportVoices().map(ci => {
+    const v = P.voices[ci], notes = [];
+    let prev = null;
+    v.bars.slice(0, nB).forEach((bar, bi) => bar.forEach(n => {
+      if (n.rest) { prev = null; return; }
+      const t = plainP[bi] + n.off, midi = n.midi + v.shift;
+      if (prev && prev.tie && prev.midi === midi && Math.abs(prev.t + prev.d - t) < 1e-3) { prev.d += n.dur; prev.tie = n.tie; return; }
+      prev = { t, d: n.dur, midi, tie: n.tie };
+      notes.push(prev);
+    }));
+    const ms = notes.map(n => n.midi);
+    return { ci, name: v.name, notes, lo: ms.length ? Math.min(...ms) : 60, hi: ms.length ? Math.max(...ms) : 60,
+      words: (v.lyr || []).filter(w => w.t < total - 1e-6 && String(w.text || '').trim()) };
+  });
+  const SEMI = 19, WORDS = 64, GAP = 26, TOPN = 40;
+  const laneH = V.map(v => (v.hi - v.lo + 2) * SEMI + WORDS);
+  const sysH = TOPN + laneH.reduce((a, b) => a + b, 0) + GAP * (V.length - 1);
+  // rows of whole bars, about 120 px a beat, stretched to the full width (the last row keeps the same scale)
+  const rows = [];
+  for (let bi = 0; bi < nB;) {
+    let b = bi, beats = 0;
+    while (b < nB && (b === bi || (!breaks.has(b) && (beats + (plainP[b + 1] - plainP[b])) * 120 <= AV))) { beats += plainP[b + 1] - plainP[b]; b++; }
+    rows.push({ b0: bi, b1: b, t0: plainP[bi], t1: plainP[b] });
+    bi = b;
+  }
+  // full rows are stretched to the width; a row cut short by a pause (or the last one) keeps the usual scale
+  const full = rows.filter((r, i) => i < rows.length - 1 && !breaks.has(r.b1));
+  const pxFull = full.length ? Math.min(...full.map(r => AV / (r.t1 - r.t0))) : 120;
+  rows.forEach((r, i) => { r.px = full.includes(r) ? AV / (r.t1 - r.t0) : Math.min(pxFull, AV / (r.t1 - r.t0)); });
+  // rows onto pages; the first page starts with the title
+  const HEAD = 230, FOOT = 60, pageRows = [[]];
+  let y = M + HEAD;
+  rows.forEach(r => {
+    if (y + sysH > H - FOOT && pageRows[pageRows.length - 1].length) { pageRows.push([]); y = M; }
+    r.y = y; pageRows[pageRows.length - 1].push(r); y += sysH + 46;
+  });
+  return pageRows.map((list, pi) => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.textBaseline = 'alphabetic';
+    if (pi === 0) {
+      g.fillStyle = ink; g.font = '700 58px ' + fam; g.fillText(P.title, M, M + 50);
+      g.fillStyle = muted; g.font = '26px ' + fam;
+      if (P.subtitle) g.fillText(P.subtitle, M, M + 96);
+      let x = M;
+      g.font = '600 26px ' + fam;
+      const tempo = 'ტემპი ' + (+$('tempo').value || P.tempo) + ' წილი წუთში';
+      g.fillStyle = ink; g.fillText(tempo, x, M + 150); x += g.measureText(tempo).width + 50;
+      V.forEach((v, vi) => {
+        g.fillStyle = LN_COLS[v.ci % 4]; g.beginPath(); g.roundRect(x, M + 131, 54, 22, 6); g.fill();
+        g.fillStyle = ink; g.fillText(v.name, x + 66, M + 150); x += 66 + g.measureText(v.name).width + 50;
+      });
+      g.fillStyle = muted; g.font = '22px ' + fam;
+      g.fillText('თითო ფერი — თითო ხმა. გვერდზე უფრო მაღლა — უფრო მაღალი ნოტი; ზოლის სიგრძე — რამდენ ხანს გრძელდება. ბაცი ხაზები — წილები.', M, M + 192);
+    }
+    g.fillStyle = muted; g.font = '20px ' + fam; g.textAlign = 'right';
+    g.fillText(P.title + '  ·  ' + (pi + 1) + ' / ' + pageRows.length, W - M, H - 34); g.textAlign = 'left';
+    list.forEach(r => {
+      const X = t => X0 + (t - r.t0) * r.px, xEnd = X(r.t1);
+      let ly = r.y + TOPN;
+      const bot = r.y + sysH;
+      // beats and bar lines, bar numbers, fermatas
+      for (let b = r.b0; b < r.b1; b++) {
+        for (let t = plainP[b] + 1; t < plainP[b + 1] - 1e-6; t++) { g.strokeStyle = '#e6eaec'; g.lineWidth = 2; g.beginPath(); g.moveTo(Math.round(X(t)) + 0.5, ly); g.lineTo(Math.round(X(t)) + 0.5, bot); g.stroke(); }
+        const xb = Math.round(X(plainP[b])) + 0.5;
+        g.strokeStyle = '#9aa6ab'; g.lineWidth = 2; g.beginPath(); g.moveTo(xb, ly - 8); g.lineTo(xb, bot); g.stroke();
+        g.fillStyle = muted; g.font = '600 22px ' + fam; g.fillText(String(b + 1), xb + 6, r.y + 24);
+        if (P.fermata.has(b + 1)) {
+          const xf = X(plainP[b + 1]) - 26;
+          g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.arc(xf, r.y + 30, 14, Math.PI, 0); g.stroke();
+          g.fillStyle = ink; g.beginPath(); g.arc(xf, r.y + 27, 3.5, 0, 2 * Math.PI); g.fill();
+        }
+      }
+      g.strokeStyle = r.b1 >= nB ? ink : '#9aa6ab'; g.lineWidth = r.b1 >= nB ? 6 : 2;
+      g.beginPath(); g.moveTo(Math.round(xEnd) - (r.b1 >= nB ? 3 : 0) + 0.5, ly - 8); g.lineTo(Math.round(xEnd) - (r.b1 >= nB ? 3 : 0) + 0.5, bot); g.stroke();
+      V.forEach((v, vi) => {
+        const col = LN_COLS[v.ci % 4], top = ly, Y = m => top + (v.hi + 1 - m) * SEMI, wordsY = top + (v.hi - v.lo + 2) * SEMI;
+        g.fillStyle = '#f5f7f8'; g.fillRect(X0, top, xEnd - X0, wordsY - top);
+        // a faint line and the name at the left for each pitch this voice sings
+        const used = [...new Set(v.notes.map(n => n.midi))].sort((a, b) => b - a);
+        g.font = '600 18px ' + fam; g.textAlign = 'right';
+        let prevY = -1e9, prevCol = 0;
+        used.forEach(m => {                         // names a semitone apart go in two columns, so they don't overlap
+          g.strokeStyle = '#e3e8ea'; g.lineWidth = 1; g.beginPath(); g.moveTo(X0, Math.round(Y(m)) + 0.5); g.lineTo(xEnd, Math.round(Y(m)) + 0.5); g.stroke();
+          const colm = Y(m) - prevY < 22 ? 1 - prevCol : 0;
+          g.fillStyle = col; g.fillText(noteName(m), X0 - 10 - colm * 52, Y(m) + 6);
+          prevY = Y(m); prevCol = colm;
+        });
+        g.textAlign = 'left';
+        g.save(); g.translate(M - 40, (top + wordsY) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center';
+        g.fillStyle = col; g.font = '700 22px ' + fam; g.fillText(v.name, 0, 0); g.restore(); g.textAlign = 'left';
+        // the notes in this row, and the line from each one to the next
+        const inRow = v.notes.filter(n => n.t < r.t1 - 1e-6 && n.t + n.d > r.t0 + 1e-6);
+        g.strokeStyle = col; g.lineWidth = 4; g.globalAlpha = 0.55;
+        inRow.forEach((n, i) => {
+          const nx = inRow[i + 1];
+          if (!nx || Math.abs(n.t + n.d - nx.t) > 1e-3 || nx.midi === n.midi) return;
+          g.beginPath(); g.moveTo(X(n.t + n.d) - 3, Y(n.midi)); g.lineTo(X(nx.t) + 3, Y(nx.midi)); g.stroke();
+        });
+        g.globalAlpha = 1;
+        inRow.forEach(n => {
+          const a = Math.max(n.t, r.t0), z = Math.min(n.t + n.d, r.t1), x = X(a) + 2, w = Math.max(6, X(z) - X(a) - 5), h = SEMI * 1.5;
+          g.fillStyle = col; g.beginPath(); g.roundRect(x, Y(n.midi) - h / 2, w, h, 6); g.fill();
+          if (n.t >= r.t0 - 1e-6 && w > 46) { g.fillStyle = '#fff'; g.font = '700 19px ' + fam; g.fillText(noteName(n.midi), x + 7, Y(n.midi) + 7); }
+        });
+        // the words under the notes; one that would run into the previous word goes a line lower
+        let last = [-1e9, -1e9];
+        v.words.filter(w => w.t >= r.t0 - 1e-6 && w.t < r.t1 - 1e-6).forEach(w => {
+          const text = String(w.text).trim(), x = X(w.t) + 3;
+          g.font = '600 25px ' + fam;
+          const tw = g.measureText(text).width, row = x >= last[0] + 8 ? 0 : x >= last[1] + 8 ? 1 : 0;
+          last[row] = x + tw;
+          g.fillStyle = ink; g.fillText(text, x, wordsY + 28 + row * 28);
+        });
+        ly += laneH[vi] + GAP;
+      });
+    });
+    const bin = atob(c.toDataURL('image/jpeg', 0.9).split(',')[1]), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { jpeg: bytes, w: W, h: H };
+  });
+}
+$('linesPdf').addEventListener('click', () => {
+  if (!piece || piece.audio) return;
+  let pages;
+  try { pages = linesPages(); } catch (e) { projMsg('ხაზების PDF ვერ შეიქმნა: ' + (e && e.message || e), true); return; }
+  const name = exportName(), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([pdfFromJpegs(pages, piece.title)], { type: 'application/pdf' }));
+  a.download = name + ' (ხაზები).pdf'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  projMsg('ჩამოიტვირთა „' + name + ' (ხაზები).pdf“ (' + pages.length + (pages.length === 1 ? ' გვერდი).' : ' გვერდი).'));
+});
+function exportName() { return (String(piece.title || 'song') + exportVoicesTag()).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'song'; }
 async function pianoPdf() {
   if (!piece || piece.audio) return;
   const btn = $('pianoPdf');
   let box = null;
   btn.disabled = true;
   try {
-    projMsg('Making the PDF: loading the note engraver…');
+    projMsg('PDF მზადდება: ნოტების ამწყობი იტვირთება…');
     for (const u of OSMD_URLS) { if (window.opensheetmusicdisplay) break; try { await loadScript(u); } catch (e) { /* try the next copy */ } }
-    if (!window.opensheetmusicdisplay) throw new Error('the note engraver could not be loaded (it needs the internet)');
-    projMsg('Making the PDF: drawing the notes…');
+    if (!window.opensheetmusicdisplay) throw new Error('ნოტების ამწყობი ვერ ჩაიტვირთა (ინტერნეტი სჭირდება)');
+    projMsg('PDF მზადდება: ნოტები იხატება…');
     await new Promise(r => setTimeout(r, 30));      // let the message show before the heavy work
     // the engraver lays a page out by the width of the box it draws into (1100 px = a normal note size on A4);
     // the box is sized so that, with this screen's pixel density, the page comes out about 2200 px wide
@@ -4110,7 +4285,7 @@ async function pianoPdf() {
     box.style.cssText = 'position:fixed;left:-30000px;top:0;width:' + cw + 'px;background:#fff';
     document.body.appendChild(box);
     const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'canvas', autoResize: false, pageFormat: 'A4_P', pageBackgroundColor: '#FFFFFF',
-      drawTitle: true, drawSubtitle: false, drawComposer: true, drawPartNames: true, drawPartAbbreviations: false, disableCursor: true });
+      drawTitle: true, drawSubtitle: false, drawComposer: true, drawPartNames: true, drawPartAbbreviations: false, disableCursor: true, newSystemFromXML: true });
     await osmd.load(pianoScoreXml());
     osmd.zoom = cw / 1100;
     osmd.render();
@@ -4125,14 +4300,14 @@ async function pianoPdf() {
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       pages.push({ jpeg: bytes, w: k.width, h: k.height });
     });
-    if (!pages.length) throw new Error('no pages were drawn');
+    if (!pages.length) throw new Error('გვერდები ვერ დაიხატა');
     const name = exportName(), a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([pdfFromJpegs(pages, piece.title)], { type: 'application/pdf' }));
-    a.download = name + ' (piano).pdf'; document.body.appendChild(a); a.click(); a.remove();
+    a.download = name + ' (ნოტები).pdf'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    projMsg('Downloaded “' + name + ' (piano).pdf” (' + pages.length + (pages.length === 1 ? ' page).' : ' pages).'));
+    projMsg('ჩამოიტვირთა „' + name + ' (ნოტები).pdf“ (' + pages.length + (pages.length === 1 ? ' გვერდი).' : ' გვერდი).'));
   } catch (e) {
-    projMsg('The PDF could not be made: ' + (e && e.message || e), true);
+    projMsg('PDF ვერ შეიქმნა: ' + (e && e.message || e), true);
   } finally {
     if (box) box.remove();
     btn.disabled = false;
@@ -4169,7 +4344,7 @@ async function songsFile(ask) {
     if (!ask) return null;
   }
   if (!ask) return null;
-  const [h] = await window.showOpenFilePicker({ id: 'songs', types: [{ description: 'Song library (songs.json)', accept: { 'application/json': ['.json'] } }] });
+  const [h] = await window.showOpenFilePicker({ id: 'songs', types: [{ description: 'სიმღერები (songs.json)', accept: { 'application/json': ['.json'] } }] });
   if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') return null;
   songsHandle = h;
   try { await idbFile('put', h); } catch (e) { /* remembered for this visit only */ }
@@ -4177,37 +4352,37 @@ async function songsFile(ask) {
 }
 async function readSongs(h) {
   const j = JSON.parse((await (await h.getFile()).text()) || '{"songs":[]}');
-  if (!j || !Array.isArray(j.songs)) throw new Error(h.name + ' is not a song library');
+  if (!j || !Array.isArray(j.songs)) throw new Error(h.name + ' სიმღერების ფაილი არ არის');
   return j.songs.filter(x => x && Array.isArray(x.voices));
 }
 function showSongsFile() {
   if (!STUDIO) return;
   const api = !!window.showOpenFilePicker;
-  $('libFileInfo').textContent = !api ? 'This browser can’t save into files: Save downloads a new songs.json to put in the app folder. Chrome or Edge save directly.'
-    : songsConnected ? 'Songs from ' + songsHandle.name + ' in your app folder; Save writes there.'
-      : songsHandle ? 'Open songs.json again to see your saved songs (the browser asks once per visit).' : 'The first Save asks for songs.json in the app folder; after that the studio shows the songs from it.';
+  $('libFileInfo').textContent = !api ? 'ეს ბრაუზერი ფაილში ვერ ინახავს: „შენახვა“ ჩამოტვირთავს ახალ songs.json-ს აპის საქაღალდისთვის. Chrome და Edge პირდაპირ ინახავს.'
+    : songsConnected ? 'სიმღერები: ' + songsHandle.name + ' აპის საქაღალდეში; „შენახვა“ იქ წერს.'
+      : songsHandle ? 'შენახული სიმღერების სანახავად კვლავ გახსენით songs.json (ბრაუზერი ყოველ ვიზიტზე ერთხელ კითხულობს).' : 'პირველი შენახვისას აირჩიეთ songs.json აპის საქაღალდეში; შემდეგ სტუდია სიმღერებს მისგან აჩვენებს.';
   $('libConnect').hidden = !api || !songsHandle || songsConnected;
 }
 async function songSave() {
   if (!STUDIO) return;
   const raw = projCurrentRaw();
   if (!raw) return;
-  if (songKey(raw) === songKey(BLANK)) { projMsg('There is no song to save yet: open one from the list, or read a score first.', true); return; }
+  if (songKey(raw) === songKey(BLANK)) { projMsg('შესანახი სიმღერა ჯერ არ არის: გახსენით სიიდან ან შექმენით ახალი.', true); return; }
   if (!window.showOpenFilePicker) { await libAdd(); ed.dirty = false; songKeyLoaded = songKey(raw); return; }
   let h;
   try {
-    if (!songsHandle) projMsg('Choose songs.json in the app folder (only the first time).');
+    if (!songsHandle) projMsg('აირჩიეთ songs.json აპის საქაღალდეში (მხოლოდ პირველად).');
     h = await songsFile(true);
-  } catch (e) { projMsg(e && e.name === 'AbortError' ? 'Not saved: no file was chosen.' : 'Couldn’t open songs.json: ' + (e && e.message || e), true); return; }
-  if (!h) { projMsg('Not saved: the browser wasn’t allowed to change songs.json.', true); return; }
+  } catch (e) { projMsg(e && e.name === 'AbortError' ? 'არ შეინახა: ფაილი არ აირჩიეთ.' : 'songs.json ვერ გაიხსნა: ' + (e && e.message || e), true); return; }
+  if (!h) { projMsg('არ შეინახა: ბრაუზერს songs.json-ის შეცვლის უფლება არ მიეცა.', true); return; }
   try {
     const songs = await readSongs(h);
     let i = songKeyLoaded ? songs.findIndex(x => songKey(x) === songKeyLoaded) : -1;
     if (i < 0) {
       i = songs.findIndex(x => songKey(x) === songKey(raw));
       // a new song with the title of one already in the list: only replace that one when asked to
-      if (i >= 0 && !confirm('A song called “' + songs[i].title + '” is already in the list. Replace it with this one?')) {
-        projMsg('Not saved. Give this song another title (next to Save), then Save again.', true); return;
+      if (i >= 0 && !confirm('სიმღერა „' + songs[i].title + '“ უკვე სიაშია. ჩავანაცვლოთ ამით?')) {
+        projMsg('არ შეინახა. მიეცით სიმღერას სხვა სათაური („შენახვის“ გვერდით) და კვლავ შეინახეთ.', true); return;
       }
     }
     if (i >= 0) songs[i] = raw; else songs.push(raw);
@@ -4216,8 +4391,8 @@ async function songSave() {
     await w.close();
     library = songs; songKeyLoaded = songKey(raw); ed.dirty = false; songsConnected = true;
     showLibrary(); showSongsFile();
-    projMsg('Saved “' + raw.title + '” in ' + h.name + (h.name === 'songs.json' ? '' : ' (the player reads songs.json)') + '. Commit and push to publish it.');
-  } catch (e) { projMsg('Couldn’t save: ' + (e && e.message || e), true); }
+    projMsg('შენახულია „' + raw.title + '“ (' + h.name + ')' + (h.name === 'songs.json' ? '' : ' — ფლეიერი songs.json-ს კითხულობს') + '. გამოსაქვეყნებლად გააკეთეთ commit და push.');
+  } catch (e) { projMsg('შენახვა ვერ მოხერხდა: ' + (e && e.message || e), true); }
 }
 // studio start: read the songs from songs.json (when the browser still allows it) and show the saved version
 async function studioLibrary(ask) {
@@ -4229,7 +4404,7 @@ async function studioLibrary(ask) {
       const want = songKeyLoaded || lsGet('pp.song'), i = library.findIndex(x => songKey(x) === want);
       if (!ed.dirty && library.length) chooseSong(i >= 0 ? i : 0);
     }
-  } catch (e) { if (ask && !(e && e.name === 'AbortError')) { $('libMsg').className = 'msg bad'; $('libMsg').textContent = 'Couldn’t read songs.json: ' + (e && e.message || e); } }
+  } catch (e) { if (ask && !(e && e.name === 'AbortError')) { $('libMsg').className = 'msg bad'; $('libMsg').textContent = 'songs.json ვერ წაიკითხა: ' + (e && e.message || e); } }
   showLibrary(); showSongsFile();
 }
 $('songSave').addEventListener('click', songSave);
@@ -4239,7 +4414,7 @@ document.addEventListener('keydown', e => {
 });
 
 
-loadRaw(BLANK, 'Loading');
+loadRaw(BLANK, 'იტვირთება');
 if (lsGet('pp.piano')) setPiano(true);
 $('readMsg').textContent = '';
 songKeyLoaded = null;
