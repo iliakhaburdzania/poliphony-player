@@ -147,6 +147,7 @@ body.studio .user-only { display: none !important; }
 #nsBars, #nsTempo { font: inherit; width: 5.5em; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
 .expv { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .expv .lab { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.exportp { display: flex; flex-direction: column; gap: 10px; }
 .newsong { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 #projName { font: inherit; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; flex: 1 1 200px; min-width: 0; }
 #projList { max-width: min(320px, 60vw); }
@@ -352,9 +353,6 @@ body.studio .user-only { display: none !important; }
       <button class="small toggle" id="editOn" type="button" aria-pressed="false" style="--c: var(--accent)">რედაქტირების რეჟიმი</button>
       <input id="songTitle" type="text" autocomplete="off" aria-label="სიმღერის სათაური" title="სიმღერის სათაური; შეცვალეთ აქ და შემდეგ შეინახეთ">
       <button class="primary" id="songSave" type="button" title="სიმღერის შენახვა songs.json-ში აპის საქაღალდეში (Ctrl+S)">შენახვა</button>
-      <span class="expv" id="expVoices" title="რომელი ხმები შევიდეს PDF-ებში"></span>
-      <button class="small" id="linesPdf" type="button" title="სიმღერის ჩამოტვირთვა ფერადი ხაზების PDF-ად, თითო ხმაზე თითო, როგორც აპში: გვერდზე უფრო მაღლა — უფრო მაღალი ნოტი, ნოტებზე მათი სახელები, ქვემოთ სიტყვები. მათთვის, ვინც ნოტებს არ კითხულობს.">ხაზების PDF</button>
-      <button class="small" id="pianoPdf" type="button" title="სიმღერის ჩამოტვირთვა ნოტებად, დასაბეჭდი PDF-ით: თითო ხმა თავის ხაზზე, ბანები ერთად (პირველად ინტერნეტი სჭირდება)">ნოტების PDF</button>
       <p class="msg" id="projMsg"></p>
       <div hidden><select id="projList"></select><button id="projOpen" type="button"></button><button id="projDelete" type="button"></button></div>
     </div>
@@ -477,6 +475,15 @@ body.studio .user-only { display: none !important; }
       <input id="seek" type="range" min="0" max="100" step="0.25" value="0" aria-label="დაკვრის პოზიცია">
       <output id="seekOut" for="seek">0:00 / 0:00</output>
     </div>
+  </section>
+  <section class="panel exportp" aria-label="ექსპორტი">
+    <h2>ექსპორტი</h2>
+    <div class="actions">
+      <span class="expv" id="expVoices" title="რომელი ხმები შევიდეს PDF-ებში"></span>
+      <button class="small" id="linesPdf" type="button" title="სიმღერის ჩამოტვირთვა ფერადი ხაზების PDF-ად, თითო ხმაზე თითო, როგორც აპში: გვერდზე უფრო მაღლა — უფრო მაღალი ნოტი, ნოტებზე მათი სახელები, ქვემოთ სიტყვები. მათთვის, ვინც ნოტებს არ კითხულობს.">ხაზების PDF</button>
+      <button class="small" id="pianoPdf" type="button" title="სიმღერის ჩამოტვირთვა ნოტებად, დასაბეჭდი PDF-ით: თითო ხმა თავის ხაზზე, ბანები ერთად (პირველად ინტერნეტი სჭირდება)">ნოტების PDF</button>
+    </div>
+    <p class="msg" id="expMsg"></p>
   </section>
 
 </main>
@@ -3787,7 +3794,7 @@ $('keyForget').addEventListener('click', () => {
 // index.html?studio) is the full app: reading scores, the transcription, editing mode and projects.
 // The library is songs.json next to this page ({ songs: [score, …] }); no song is built into this file.
 var STUDIO = /[?&]studio\b/.test(location.search);
-const BUILD = '4 Dec 2026, 20:40';   // shown in the header, to see which version a browser has
+const BUILD = '4 Dec 2026, 22:15';   // shown in the header, to see which version a browser has
 document.body.classList.toggle('studio', STUDIO);
 $('appName').textContent = (STUDIO ? 'პოლიფონიის სტუდია' : 'პოლიფონიის ფლეიერი') + ' \u00B7 ვერსია ' + BUILD;
 if (STUDIO) document.title = 'პოლიფონიის სტუდია';
@@ -4259,13 +4266,14 @@ function linesPages() {
 $('linesPdf').addEventListener('click', () => {
   if (!piece || piece.audio) return;
   let pages;
-  try { pages = linesPages(); } catch (e) { projMsg('ხაზების PDF ვერ შეიქმნა: ' + (e && e.message || e), true); return; }
+  try { pages = linesPages(); } catch (e) { expMsg('ხაზების PDF ვერ შეიქმნა: ' + (e && e.message || e), true); return; }
   const name = exportName(), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([pdfFromJpegs(pages, piece.title)], { type: 'application/pdf' }));
   a.download = name + ' (ხაზები).pdf'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  projMsg('ჩამოიტვირთა „' + name + ' (ხაზები).pdf“ (' + pages.length + (pages.length === 1 ? ' გვერდი).' : ' გვერდი).'));
+  expMsg('ჩამოიტვირთა „' + name + ' (ხაზები).pdf“ (' + pages.length + (pages.length === 1 ? ' გვერდი).' : ' გვერდი).'));
 });
+function expMsg(t, bad) { const m = $('expMsg'); m.className = 'msg' + (bad ? ' bad' : ''); m.textContent = t; }
 function exportName() { return (String(piece.title || 'song') + exportVoicesTag()).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'song'; }
 async function pianoPdf() {
   if (!piece || piece.audio) return;
@@ -4273,10 +4281,10 @@ async function pianoPdf() {
   let box = null;
   btn.disabled = true;
   try {
-    projMsg('PDF მზადდება: ნოტების ამწყობი იტვირთება…');
+    expMsg('PDF მზადდება: ნოტების ამწყობი იტვირთება…');
     for (const u of OSMD_URLS) { if (window.opensheetmusicdisplay) break; try { await loadScript(u); } catch (e) { /* try the next copy */ } }
     if (!window.opensheetmusicdisplay) throw new Error('ნოტების ამწყობი ვერ ჩაიტვირთა (ინტერნეტი სჭირდება)');
-    projMsg('PDF მზადდება: ნოტები იხატება…');
+    expMsg('PDF მზადდება: ნოტები იხატება…');
     await new Promise(r => setTimeout(r, 30));      // let the message show before the heavy work
     // the engraver lays a page out by the width of the box it draws into (1100 px = a normal note size on A4);
     // the box is sized so that, with this screen's pixel density, the page comes out about 2200 px wide
@@ -4305,9 +4313,9 @@ async function pianoPdf() {
     a.href = URL.createObjectURL(new Blob([pdfFromJpegs(pages, piece.title)], { type: 'application/pdf' }));
     a.download = name + ' (ნოტები).pdf'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    projMsg('ჩამოიტვირთა „' + name + ' (ნოტები).pdf“ (' + pages.length + (pages.length === 1 ? ' გვერდი).' : ' გვერდი).'));
+    expMsg('ჩამოიტვირთა „' + name + ' (ნოტები).pdf“ (' + pages.length + (pages.length === 1 ? ' გვერდი).' : ' გვერდი).'));
   } catch (e) {
-    projMsg('PDF ვერ შეიქმნა: ' + (e && e.message || e), true);
+    expMsg('PDF ვერ შეიქმნა: ' + (e && e.message || e), true);
   } finally {
     if (box) box.remove();
     btn.disabled = false;
