@@ -308,6 +308,8 @@ body.studio .user-only { display: none !important; }
         <select id="singTol"><option value="75">მარტივი (&plusmn;75&cent;)</option><option value="50" selected>ჩვეულებრივი (&plusmn;50&cent;)</option><option value="30">მკაცრი (&plusmn;30&cent;)</option></select></div>
       <label class="chk"><input type="checkbox" id="singOct" checked> ნებისმიერი ოქტავა</label>
       <label class="chk" title="მონიშნეთ მხოლოდ მაშინ, როცა მუსიკა დინამიკებიდან ისმის: მიკროფონი მაშინ მუსიკას ფილტრავს, რაც თქვენს ტონს ნაკლებად ზუსტს ხდის. ყურსასმენით დატოვეთ გამორთული."><input type="checkbox" id="singSpk"> დინამიკები (ყურსასმენის გარეშე)</label>
+      <label class="chk" title="თქვენი ხმა ყურსასმენში, მუსიკასთან ერთად. მხოლოდ ყურსასმენით: დინამიკებიდან ხმა მიკროფონში დაბრუნდება და დაიწივლებს."><input type="checkbox" id="singMon"> ჩემი ხმის მოსმენა</label>
+      <div class="ctl" id="singMonCtl" hidden><label for="singMonVol">ჩემი ხმა</label><input id="singMonVol" type="range" min="0" max="150" step="5" value="80"></div>
       <div class="ctl" title="რომელი მიკროფონი გისმენთ: ტელეფონის ან კომპიუტერის საკუთარი, თუ ყურსასმენისა"><label for="singMic">მიკროფონი</label><select id="singMic"><option value="">ნაგულისხმევი</option></select></div>
       <div class="ctl" title="თუ თქვენი ხაზი ნოტებზე მარჯვნივ ჩანს (იგვიანებს), გადაწიეთ მარჯვნივ, სანამ არ გასწორდება; მარცხნივ, თუ ადრე ჩანს. ამ მოწყობილობაზე იმახსოვრება."><label for="singAdj">ხაზის დრო</label><input id="singAdj" type="range" min="-200" max="500" step="10" value="0"><output id="singAdjOut">0 მწ</output></div>
       <label class="chk" title="დაკვრამდე ჟღერს თქვენი ხმის შემდეგი ნოტი და ერთი ტაქტის ათვლა, როგორც სტუდიაში ჩაწერისას"><input type="checkbox" id="singCount" checked> საწყისი ნოტი და ათვლა</label>
@@ -846,7 +848,8 @@ function choirRoom() {                              // a made-up hall: 2.6 s of 
   }
   return (ctx._room = buf);
 }
-function choirHiss(c, band, at, dur, level, soft) { // soft: swells and fades, no steady part       // the noise of a consonant
+function choirHiss(c, band, at, dur, level, soft) { audioLater(at, () => choirHissNow(c, band, at, dur, level, soft)); }
+function choirHissNow(c, band, at, dur, level, soft) { // soft: swells and fades, no steady part       // the noise of a consonant
   if (!ctx._noise) {
     const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -861,6 +864,7 @@ function choirHiss(c, band, at, dur, level, soft) { // soft: swells and fades, n
   g.gain.linearRampToValueAtTime(0, t0 + dur);
   src.connect(bp); bp.connect(g); g.connect(c.dest);
   src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.02);
+  src.onended = () => { try { src.disconnect(); bp.disconnect(); g.disconnect(); } catch (e) { /* gone */ } };
   c.oscs.push(src);
 }
 // moves one voice's formant filters through the words: the vowel lands on the word's start, its first
@@ -910,8 +914,23 @@ $('sound').addEventListener('change', e => {
   if (session) seekTo(currentBeat());
 });
 
+// Notes and consonant noises are made only shortly before they sound (audioLater), a few seconds ahead,
+// and taken out of the sound graph when they have finished. Making the whole song at once filled the graph
+// with thousands of waiting voices, which made long songs crackle.
+let audioJobs = null, audioTimer = 0;
+function audioLater(at, fn) { if (audioJobs) audioJobs.push({ at, fn }); else fn(); }
+function audioPump() {
+  if (!audioJobs) return;
+  if (!audioJobs.sorted) { audioJobs.sort((a, b) => a.at - b.at); audioJobs.sorted = true; }
+  const until = ctx.currentTime + 3;
+  let k = 0;
+  while (k < audioJobs.length && audioJobs[k].at < until) { try { audioJobs[k].fn(); } catch (e) { /* skip a broken note */ } k++; }
+  if (k) audioJobs.splice(0, k);
+  if (!audioTimer) audioTimer = setInterval(audioPump, 250);
+}
 function startPlay(from) {
   stopAudio();
+  audioJobs = [];
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
   if (ctx.state === 'suspended') ctx.resume();
   const bd = 60 / +$('tempo').value;
@@ -985,6 +1004,7 @@ function startPlay(from) {
         const len = (a1 - eff) * bd;
         const end = s + len * (choir ? 0.985 : 0.96);
         const att = Math.min(choir ? 0.08 : 0.06, len * 0.4), rel = Math.min(choir ? 0.12 : 0.09, len * 0.4);
+        audioLater(s, () => {
         const env = ctx.createGain();
         const peak = choir ? (low ? 0.15 : 0.12) : (low ? 0.26 : 0.2);
         env.gain.setValueAtTime(0, s);
@@ -998,12 +1018,15 @@ function startPlay(from) {
           osc.type = 'sawtooth'; osc.frequency.value = f; osc.detune.value = sg.cents;
           sg.lfoG.connect(osc.detune); osc.connect(env);
           osc.start(s + sg.delay); osc.stop(end + 0.15);
+          osc.onended = () => { try { sg.lfoG.disconnect(osc.detune); } catch (e) { /* gone */ } try { osc.disconnect(); env.disconnect(); } catch (e) { /* gone */ } };
           oscs.push(osc);
+        });
         });
       }
     });
   }
   session = { t0, bd, master, oscs, out, reps, total };
+  audioPump();
   syncButtons();
   showPos(c0);
   raf = requestAnimationFrame(tick);
@@ -1013,6 +1036,7 @@ function currentBeat() {
   return session ? Math.max(0, Math.min(session.total, (ctx.currentTime - session.t0) / session.bd)) : cursor;
 }
 function stopAudio() {
+  clearInterval(audioTimer); audioTimer = 0; audioJobs = null;
   if (!session) return;
   cancelAnimationFrame(raf);
   session.oscs.forEach(o => { try { o.stop(); } catch (e) { /* not started */ } });
@@ -2514,16 +2538,20 @@ function lyDerive(part) {
   });
   return out;
 }
-// the height of a syllable: just above the part's note at that moment (or the next note, over a rest)
-function lyBase(v, t) {
+// the height of a syllable: just above the highest of the part's notes while it is sung (t for d beats),
+// so its box never covers a note; over a rest, above the next note
+function lyBase(v, t, d) {
   let m = null;
+  const span = Math.max(1e-3, d || 0);
   if (ed.on && ed.model && ed.model.parts[v]) {
     const p = ed.model.parts[v], ns = p.notes.slice().sort((a, b) => a.t - b.t);
-    const n = ns.find(x => x.t <= t + 1e-6 && t < x.t + x.d - 1e-6) || ns.find(x => x.t >= t - 1e-6);
+    const over = ns.filter(x => x.t < t + span - 1e-6 && t < x.t + x.d - 1e-6);
+    const n = over.length ? over.reduce((a, b) => (b.midi > a.midi ? b : a)) : ns.find(x => x.t >= t - 1e-6);
     if (n) m = n.midi + p.shift;
   } else {
-    const tb = tlOf(t), evs = events.filter(e => e.v === v);
-    const e = evs.find(x => x.start <= tb + 1e-6 && tb < x.start + x.dur - 1e-6) || evs.find(x => x.start >= tb - 1e-6);
+    const tb = tlOf(t), te = tlOf(t + span, true), evs = events.filter(e => e.v === v);
+    const over = evs.filter(x => x.start < te - 1e-6 && tb < x.start + x.dur - 1e-6);
+    const e = over.length ? over.reduce((a, b) => (b.midi > a.midi ? b : a)) : evs.find(x => x.start >= tb - 1e-6);
     if (e) m = e.midi;
   }
   const { top, laneH, gap } = rollGeo, y0 = top + v * (laneH + gap);
@@ -2561,7 +2589,7 @@ function lyHit(x, y) {
   if (v < 0 || v >= nV || y - top - v * (laneH + gap) > laneH) return null;
   const G = geo(), L = lyList(v);
   for (let i = L.length - 1; i >= 0; i--) {
-    const sy = L[i], x0 = G.X(tlOf(sy.t)), x1 = G.X(tlOf(sy.t + sy.d, true)), yb = lyBase(v, sy.t);
+    const sy = L[i], x0 = G.X(tlOf(sy.t)), x1 = G.X(tlOf(sy.t + sy.d, true)), yb = lyBase(v, sy.t, sy.d);
     if (y < yb - 14 || y > yb + 5 || x < x0 - 1 || x > Math.max(x1, x0 + 12) + 3) continue;          // its box
     return { v, i, edge: x >= Math.max(x1, x0 + 12) - 7 };                                           // right edge: its length
   }
@@ -2656,7 +2684,7 @@ function lyBoxSelect(xa, xb, ya, yb, add) {
   if (!add) ly.multi = [];
   const G = geo();
   piece.voices.forEach((v, vi) => (v.lyr || []).forEach(w => {
-    const x0 = G.X(tlOf(w.t)), x1 = G.X(tlOf(w.t + w.d, true)), y = lyBase(vi, w.t);
+    const x0 = G.X(tlOf(w.t)), x1 = G.X(tlOf(w.t + w.d, true)), y = lyBase(vi, w.t, w.d);
     if (x1 >= xa && x0 <= xb && y >= ya - 4 && y - 12 <= yb && !lyIsSel(vi, w.t)) ly.multi.push({ v: vi, t: w.t });
   }));
   if (!$('lyEdit').hidden) { $('lyEdit').hidden = true; ly.sel = null; }
@@ -2790,7 +2818,7 @@ function drawLyrics(g, G, X) {
       }
       const x0 = X(tlOf(t)), x1 = X(tlOf(t + dd, true));
       if (x1 < sl - 40 || x0 > sl + vw + 10) return;
-      const yb = lyBase(vi, t), on = now >= t && now < t + dd, sel = lyIsSel(vi, sy.t) || (open && ly.sel && ly.sel.v === vi && ly.sel.i === i);
+      const yb = lyBase(vi, t, dd), on = now >= t && now < t + dd, sel = lyIsSel(vi, sy.t) || (open && ly.sel && ly.sel.v === vi && ly.sel.i === i);
       const text = sy.text || (STUDIO ? '…' : '');
       if (!text && !STUDIO) return;
       // the word in a box as long as the time it is sung
@@ -3084,6 +3112,9 @@ async function ensureMic() {
   an.fftSize = size;
   const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55; hp.Q.value = 0.7;   // rumble and hum below any voice
   src.connect(hp); hp.connect(an);
+  sing.mon = ctx.createGain(); sing.mon.gain.value = 0;       // your own voice back in the headphones (singMonSet)
+  src.connect(sing.mon); sing.mon.connect(ctx.destination);
+  singMonSet();
   if (ctx.state === 'suspended') ctx.resume();
   sing.an = an; sing.buf = new Float32Array(an.fftSize);
   try { const lt = sing.stream.getAudioTracks()[0].getSettings().latency; if (lt > 0 && lt < 0.5) sing.inLat = lt; } catch (e) { /* not reported */ }
@@ -3142,7 +3173,16 @@ async function micList() {
 }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => micList());
 // the microphone is opened again with the other setting (headphones / speakers, or another microphone)
+// Hearing yourself: the microphone straight to the headphones, at the level of the slider. Off with
+// speakers (the sound would come back into the microphone and howl) and outside singing mode.
+function singMonSet() {
+  const on = $('singMon').checked && !$('singSpk').checked && sing.on;
+  $('singMon').disabled = $('singSpk').checked;
+  $('singMonCtl').hidden = !$('singMon').checked || $('singSpk').checked;
+  if (sing.mon) sing.mon.gain.setTargetAtTime(on ? (+$('singMonVol').value || 0) / 100 : 0, ctx.currentTime, 0.03);
+}
 function micReset() {
+  if (sing.mon) { try { sing.mon.disconnect(); } catch (e) { /* gone */ } sing.mon = null; }
   if (sing.stream) sing.stream.getTracks().forEach(t => t.stop());
   sing.stream = null; sing.an = null; sing.buf = null; sing.det = {}; sing.sungNow = null;
   if (sing.on) ensureMic().then(ok => { if (ok) startListening(); });
@@ -3379,6 +3419,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('singRe
 function setSinging(on) {
   if (on && ed.on) setEditing(false);
   if (!on && singCount.timer) singCountStop();
+  sing.on = on; singMonSet();
   sing.on = on;
   $('singOn').setAttribute('aria-pressed', String(on));
   $('singBody').hidden = !on;
@@ -3405,7 +3446,12 @@ singAdjShow();
 $('singAdj').addEventListener('input', () => { singAdjShow(); lsSet('pp.singAdj', String(singAdj())); });
 $('singAdj').addEventListener('dblclick', () => { $('singAdj').value = 0; singAdjShow(); lsSet('pp.singAdj', '0'); });
 $('singSpk').checked = lsGet('pp.singSpk') === '1';
-$('singSpk').addEventListener('change', e => { lsSet('pp.singSpk', e.target.checked ? '1' : '0'); micReset(); });
+$('singSpk').addEventListener('change', e => { lsSet('pp.singSpk', e.target.checked ? '1' : '0'); singMonSet(); micReset(); });
+$('singMon').checked = lsGet('pp.singMon') === '1';
+$('singMonVol').value = lsGet('pp.singMonVol') || 80;
+$('singMon').addEventListener('change', e => { lsSet('pp.singMon', e.target.checked ? '1' : '0'); singMonSet(); });
+$('singMonVol').addEventListener('input', e => { lsSet('pp.singMonVol', e.target.value); singMonSet(); });
+singMonSet();
 $('singCount').checked = lsGet('pp.singCount') !== '0';
 $('singCount').addEventListener('change', e => lsSet('pp.singCount', e.target.checked ? '1' : '0'));
 $('singFinish').addEventListener('click', () => { if (session) pausePlay(); singFinish(); });
@@ -3798,7 +3844,7 @@ $('keyForget').addEventListener('click', () => {
 // index.html?studio) is the full app: reading scores, the transcription, editing mode and projects.
 // The library is songs.json next to this page ({ songs: [score, …] }); no song is built into this file.
 var STUDIO = /[?&]studio\b/.test(location.search);
-const BUILD = '4 Dec 2026, 23:15';   // shown in the header, to see which version a browser has
+const BUILD = '6 Dec 2026, 17:50';   // shown in the header, to see which version a browser has
 document.body.classList.toggle('studio', STUDIO);
 $('appName').textContent = (STUDIO ? 'პოლიფონიის სტუდია' : 'პოლიფონიის ფლეიერი') + ' \u00B7 ვერსია ' + BUILD;
 if (STUDIO) document.title = 'პოლიფონიის სტუდია';
@@ -4002,9 +4048,76 @@ function exportBreaks(nB) {
   }
   return out;
 }
+// Repeats, for both PDF exports. Verses: when the song begins with the same music several times over (the same
+// notes in every voice that is printed), that music is printed once with the words of each time stacked and
+// numbered; whatever follows the last verse (an ending) is printed after it. Inside a verse (or the whole song
+// when there are no verses) the longest passage sung twice straight after itself (the same notes; only the
+// length of its last note may differ) is printed once with a ×2 repeat; where a voice's words are different the
+// second time, that voice gets a * with those words. Words are printed once for all voices: those of the first
+// voice printed. Returns the spans of plain beats to print and the pieces of bars ("units") they make.
+function exportPlan() {
+  const P = piece, nB = Math.max(1, barStart.filter(x => x < END_TL - 1e-6).length), total = plainP[nB], vs = exportVoices();
+  const breaks = exportBreaks(nB), eq = (x, y) => Math.abs(x - y) < 1e-6;
+  const keys = [];
+  for (let b = 0; b < nB; b++) keys.push(vs.map(ci => JSON.stringify((P.voices[ci].bars[b] || []).map(n => [n.rest ? 'r' : n.midi, n.off, n.dur, !!n.tie]))).join('|'));
+  let VP = 0, VN = 1;
+  for (let p = 2; p <= nB / 2; p++) {
+    let n = 1;
+    while ((n + 1) * p <= nB && keys.slice(n * p, (n + 1) * p).every((k, i) => k === keys[i])) n++;
+    if (n >= 2 && n * p > VN * VP) { VP = p; VN = n; }
+  }
+  const VL = VN > 1 ? plainP[VP] : 0, R = VN > 1 ? VL : total;          // beats in one verse; where the ×2 is looked for
+  const evs = vs.map(ci => {
+    const out = [];
+    P.voices[ci].bars.slice(0, nB).forEach((bar, bi) => bar.forEach(n => { if (!n.rest) out.push({ t: plainP[bi] + n.off, d: n.dur, m: n.midi, tie: !!n.tie }); }));
+    return out.filter(e => e.t < R - 1e-6).sort((x, y) => x.t - y.t);
+  });
+  const crosses = c => evs.some(ev => ev.some(e => e.t < c - 1e-6 && e.t + e.d > c + 1e-6));
+  const twice = (a, L) => {
+    let notes = 0;
+    const same = evs.every(ev => {
+      const A = ev.filter(e => e.t >= a - 1e-6 && e.t < a + L - 1e-6), B = ev.filter(e => e.t >= a + L - 1e-6 && e.t < a + 2 * L - 1e-6);
+      notes += A.length;
+      return A.length === B.length && A.every((e, i) => { const f = B[i]; return eq(f.t - L, e.t) && f.m === e.m && (i === A.length - 1 || (eq(f.d, e.d) && f.tie === e.tie)); });
+    });
+    return same && notes >= 4 && !crosses(a) && !crosses(a + L) && !crosses(a + 2 * L);
+  };
+  let IA = 0, IL = 0;
+  // inside verses the ×2 may not start or end exactly where the verse does (the repeat signs would clash)
+  for (let L = Math.floor(R) / 2; L >= 4 && !IL; L -= 0.5)
+    for (let a = VN > 1 ? 0.5 : 0; a + 2 * L <= R + 1e-6 - (VN > 1 ? 0.5 : 0); a += 0.5) if (twice(a, L)) { IA = a; IL = L; break; }
+  const spans = [];
+  if (IL) {
+    if (IA > 1e-6) spans.push({ t0: 0, t1: IA });
+    spans.push({ t0: IA, t1: IA + IL, rep: 2 });
+    if (IA + 2 * IL < R - 1e-6) spans.push({ t0: IA + 2 * IL, t1: R });
+  } else spans.push({ t0: 0, t1: R });
+  spans.forEach(s => { s.vn = VN; });
+  if (R < total - 1e-6) spans.push({ t0: VN * VL, t1: total, vn: 1 });
+  const barAt = t => { let b = 0; while (b < nB - 1 && plainP[b + 1] <= t + 1e-6) b++; return b; };
+  const units = [];
+  spans.forEach((s, si) => { for (let t = s.t0; t < s.t1 - 1e-6;) { const b = barAt(t), e = Math.min(s.t1, plainP[b + 1]); units.push({ t0: t, t1: e, b, span: si }); t = e; } });
+  // the words that are different the second time through the ×2, per voice: { ci, t (first time, first verse), texts: [{ k, text }] }
+  const diffs = [];
+  if (IL) vs.forEach(ci => {
+    const L = (P.voices[ci].lyr || []).filter(w => String(w.text || '').trim()), found = new Map();
+    for (let k = 0; k < VN; k++) {
+      const o = k * VL;
+      L.filter(w => w.t >= o + IA + IL - 1e-6 && w.t < o + IA + 2 * IL - 1e-6).forEach(w => {
+        const t = w.t - IL - o, f = L.find(x => Math.abs(x.t - (t + o)) < 0.02);
+        if (f && f.text.trim() === w.text.trim()) return;
+        const key = t.toFixed(3);
+        if (!found.has(key)) { found.set(key, { ci, t, texts: [] }); diffs.push(found.get(key)); }
+        found.get(key).texts.push({ k, text: w.text.trim() });
+      });
+    }
+  });
+  const isBreak = t => [...breaks].some(b => eq(plainP[b], t));
+  return { nB, total, breaks, isBreak, VN, VL, IA, IL, spans, units, diffs, barAt };
+}
 function pianoScoreXml() {
-  const P = piece, nB = Math.max(1, barStart.filter(x => x < END_TL - 1e-6).length), fifths = mxKey(), names = fifths < 0 ? MX_FLAT : MX_SHARP;
-  const breaks = exportBreaks(nB);
+  const P = piece, fifths = mxKey(), names = fifths < 0 ? MX_FLAT : MX_SHARP;
+  const X = exportPlan(), { nB, units, spans, VN, VL, diffs } = X;
   const keyAlter = {};                             // what the key signature does to each letter
   'FCGDAEB'.split('').forEach((st, i) => { keyAlter[st] = fifths > i ? 1 : 0; });
   'BEADGCF'.split('').forEach((st, i) => { if (-fifths > i) keyAlter[st] = -1; });
@@ -4024,27 +4137,43 @@ function pianoScoreXml() {
     return g.reduce((x, vi) => x + avgOf(vi), 0) / g.length >= 57 ? '<sign>G</sign><line>2</line>' : '<sign>F</sign><line>4</line>';
   };
   const partName = g => g.length > 1 ? 'ბანი' : P.voices[g[0]].name;
+  const sharedCi = exportVoices()[0];                // its words are the words of all voices, under the top staff
+  const verseEnd = units.reduce((x, u, i) => spans[u.span].vn > 1 ? i : x, -1);
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0">\n'
     + ' <work><work-title>' + mxEsc(P.title) + '</work-title></work>\n'
     + ' <identification>' + (P.subtitle ? '<creator type="composer">' + mxEsc(P.subtitle) + '</creator>' : '') + '<encoding><software>Polyphony Studio</software></encoding></identification>\n'
     + ' <part-list>' + groups.map((g, gi) => '<score-part id="P' + (gi + 1) + '"><part-name>' + mxEsc(partName(g)) + '</part-name></score-part>').join('') + '</part-list>\n';
+  const wordEl = (L, wi, num, prefix) => {
+    const t = L[wi].text.trim(), goes = /-$/.test(t), came = wi > 0 && /-\s*$/.test(L[wi - 1].text);
+    const word = t.replace(/-+$/, '');
+    return word ? '<lyric number="' + num + '"><syllabic>' + (goes ? (came ? 'middle' : 'begin') : (came ? 'end' : 'single')) + '</syllabic><text>' + mxEsc(prefix + word) + '</text></lyric>' : '';
+  };
   groups.forEach((g, gi) => {
     xml += ' <part id="P' + (gi + 1) + '">\n';
-    const tiedIn = g.map(() => null);                // pitch tied over from the bar before, per voice of this staff
+    const tiedIn = g.map(() => null);                // pitch tied over from the measure before, per voice of this staff
+    const numbered = [];                             // verse numbers already written before the first word of each verse
     let lastTime = '';
-    for (let bi = 0; bi < nB; bi++) {
-      const len = lenOf(P.voices[0].bars[bi]), barDiv = Math.max(MX_DIV / 4, Math.round(len * MX_DIV));
-      const whole = Math.abs(len - Math.round(len)) < 1e-3, time = whole ? Math.round(len) + '/4' : Math.round(len * 2) + '/8';
-      xml += '  <measure number="' + (bi + 1) + '">\n' + (breaks.has(bi) ? '   <print new-system="yes"/>\n' : '');
-      if (bi === 0 || time !== lastTime) {
-        xml += '   <attributes>' + (bi === 0 ? '<divisions>' + MX_DIV + '</divisions><key><fifths>' + fifths + '</fifths></key>' : '')
+    units.forEach((u, mi) => {
+      const bi = u.b, o0 = u.t0 - plainP[bi], o1 = u.t1 - plainP[bi], sp = spans[u.span];
+      const prev = units[mi - 1], next = units[mi + 1], joinsPrev = prev && Math.abs(prev.t1 - u.t0) < 1e-6, joinsNext = next && Math.abs(next.t0 - u.t1) < 1e-6;
+      if (!joinsPrev) tiedIn.fill(null);
+      const full = lenOf(P.voices[0].bars[bi]), len = o1 - o0, barDiv = Math.max(MX_DIV / 4, Math.round(len * MX_DIV));
+      const whole = Math.abs(full - Math.round(full)) < 1e-3, time = whole ? Math.round(full) + '/4' : Math.round(full * 2) + '/8';
+      const newSys = mi > 0 && ((joinsPrev && X.isBreak(u.t0)) || spans[prev.span].vn !== sp.vn);
+      const firstOfSpan = !prev || prev.span !== u.span, lastOfSpan = !next || next.span !== u.span;
+      xml += '  <measure number="' + (mi + 1) + '"' + (len < full - 1e-6 ? ' implicit="yes"' : '') + '>\n' + (newSys ? '   <print new-system="yes"/>\n' : '');
+      if ((firstOfSpan && sp.rep) || (mi === 0 && VN > 1)) xml += '   <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>\n';
+      if (mi === 0 || time !== lastTime) {
+        xml += '   <attributes>' + (mi === 0 ? '<divisions>' + MX_DIV + '</divisions><key><fifths>' + fifths + '</fifths></key>' : '')
           + '<time><beats>' + time.split('/')[0] + '</beats><beat-type>' + time.split('/')[1] + '</beat-type></time>'
-          + (bi === 0 ? '<clef>' + clefFor(g) + '</clef>' : '') + '</attributes>\n';
+          + (mi === 0 ? '<clef>' + clefFor(g) + '</clef>' : '') + '</attributes>\n';
         lastTime = time;
       }
-      if (bi === 0 && gi === 0) xml += '   <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>' + P.tempo + '</per-minute></metronome></direction-type><sound tempo="' + P.tempo + '"/></direction>\n';
+      if (mi === 0 && gi === 0) xml += '   <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>' + P.tempo + '</per-minute></metronome></direction-type><sound tempo="' + P.tempo + '"/></direction>\n';
+      const times = lastOfSpan && sp.rep ? sp.rep : mi === verseEnd && VN > 1 ? VN : 0;
+      if (times && gi === 0) xml += '   <direction placement="above"><direction-type><words font-weight="bold">×' + times + '</words></direction-type><offset>' + Math.max(0, barDiv - MX_DIV) + '</offset></direction>\n';
       g.forEach((vi, pos) => {
-        const v = P.voices[vi], bar = (v.bars[bi] || []).slice().sort((x, y) => x.off - y.off), acc = {};
+        const v = P.voices[vi], bar = (v.bars[bi] || []).filter(n => n.off >= o0 - 1e-6 && n.off < o1 - 1e-6).sort((x, y) => x.off - y.off), acc = {};
         const tail = '<voice>' + (pos + 1) + '</voice>', stem = g.length > 1 ? '<stem>' + (pos === 0 ? 'up' : 'down') + '</stem>' : '';
         const rest = d => {
           if (d <= 0) return;
@@ -4057,41 +4186,53 @@ function pianoScoreXml() {
         if (pos > 0) xml += '   <backup><duration>' + barDiv + '</duration></backup>\n';
         let cur = 0, tieNext = null;
         bar.forEach(n => {
-          const s0 = Math.min(barDiv, Math.round(n.off * MX_DIV)), e0 = Math.min(barDiv, Math.round((n.off + n.dur) * MX_DIV));
+          const s0 = Math.min(barDiv, Math.round((n.off - o0) * MX_DIV)), e0 = Math.min(barDiv, Math.round((n.off + n.dur - o0) * MX_DIV));
           if (e0 <= s0 || s0 < cur) return;
           if (n.rest) return;                        // rests come out of the gaps between the notes
           rest(s0 - cur);
           const midi = n.midi + v.shift, [step, alter] = names[((midi % 12) + 12) % 12], oct = Math.floor(midi / 12) - 1;
           const pieces = mxSplit(e0 - s0), cont = cur === 0 && s0 === 0 && tiedIn[pos] === midi;   // carries on a tied note
-          const fermata = P.fermata && P.fermata.has(bi + 1) && n.off + n.dur >= len - 0.01;
-          const L = v.lyr || [], wi = pos === 0 && !cont ? L.findIndex(w => Math.abs(w.t - (plainP[bi] + n.off)) < 0.02) : -1;   // the staff's first voice carries the words
+          const fermata = P.fermata && P.fermata.has(bi + 1) && n.off + n.dur >= full - 0.01;
+          const at = plainP[bi] + n.off, tiesOn = n.tie && (e0 < barDiv || joinsNext);
+          let words = '';
+          if (vi === sharedCi && !cont) {            // the words of every verse, numbered at the start of the verses
+            const L = v.lyr || [];
+            for (let k = 0; k < sp.vn; k++) {
+              const wi = L.findIndex(w => Math.abs(w.t - (at + k * VL)) < 0.02);
+              if (wi < 0) continue;
+              const prefix = sp.vn > 1 && !numbered[k] ? (k + 1) + '. ' : '';
+              if (prefix) numbered[k] = true;
+              words += wordEl(L, wi, k + 1, prefix);
+            }
+          }
+          const dif = !cont && diffs.find(d => d.ci === vi && Math.abs(d.t - at) < 0.02);
+          if (dif) {                                 // this voice sings other words here the second time
+            xml += '   <direction placement="above"><direction-type><words font-weight="bold">* მეორედ</words></direction-type>' + tail + '</direction>\n';
+            dif.texts.forEach(x => { words += '<lyric number="' + (x.k + 1) + '"><syllabic>single</syllabic><text>' + mxEsc('*' + x.text) + '</text></lyric>'; });
+          }
           pieces.forEach((pc, k) => {
-            const stop = k > 0 || cont, start = k < pieces.length - 1 || (n.tie && k === pieces.length - 1 && bi < nB - 1);
+            const stop = k > 0 || cont, start = k < pieces.length - 1 || (tiesOn && k === pieces.length - 1);
             const key = step + oct, had = key in acc ? acc[key] : keyAlter[step];
             let accEl = '';
             if (alter !== had && !stop) accEl = '<accidental>' + (alter > 0 ? 'sharp' : alter < 0 ? 'flat' : 'natural') + '</accidental>';
             acc[key] = alter;
-            let lyric = '';
-            if (wi >= 0 && k === 0) {
-              const t = L[wi].text.trim(), goes = /-$/.test(t), came = wi > 0 && /-\s*$/.test(L[wi - 1].text);
-              const word = t.replace(/-+$/, '');
-              if (word) lyric = '<lyric number="1"><syllabic>' + (goes ? (came ? 'middle' : 'begin') : (came ? 'end' : 'single')) + '</syllabic><text>' + mxEsc(word) + '</text></lyric>';
-            }
             const nots = (stop ? '<tied type="stop"/>' : '') + (start ? '<tied type="start"/>' : '') + (fermata && k === pieces.length - 1 ? '<fermata type="upright"/>' : '');
             xml += '   <note><pitch><step>' + step + '</step>' + (alter ? '<alter>' + alter + '</alter>' : '') + '<octave>' + oct + '</octave></pitch><duration>' + pc.d + '</duration>'
               + (stop ? '<tie type="stop"/>' : '') + (start ? '<tie type="start"/>' : '') + tail + '<type>' + pc.type + '</type>' + '<dot/>'.repeat(pc.dots) + accEl
               + (pc.triplet ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>' : '')
-              + stem + (nots ? '<notations>' + nots + '</notations>' : '') + lyric + '</note>\n';
+              + stem + (nots ? '<notations>' + nots + '</notations>' : '') + (k === 0 ? words : '') + '</note>\n';
           });
           cur = s0 + pieces.reduce((x, pc) => x + pc.d, 0);
-          tieNext = n.tie && e0 >= barDiv ? midi : null;
+          tieNext = tiesOn && e0 >= barDiv ? midi : null;
         });
         rest(barDiv - cur);
         tiedIn[pos] = tieNext;
       });
-      if (bi === nB - 1) xml += '   <barline location="right"><bar-style>light-heavy</bar-style></barline>\n';
+      if (lastOfSpan && sp.rep) xml += '   <barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward" times="' + sp.rep + '"/></barline>\n';
+      else if (mi === verseEnd && VN > 1) xml += '   <barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward" times="' + VN + '"/></barline>\n';
+      else if (!next) xml += '   <barline location="right"><bar-style>light-heavy</bar-style></barline>\n';
       xml += '  </measure>\n';
-    }
+    });
     xml += ' </part>\n';
   });
   return xml + '</score-partwise>\n';
@@ -4140,9 +4281,9 @@ function pdfFromJpegs(pages, title) {
 // canvases and written with pdfFromJpegs, no library and no internet needed.
 const LN_COLS = ['#b5432b', '#1f6f8b', '#6b4fa0', '#9a7400'];
 function linesPages() {
-  const P = piece, nB = Math.max(1, barStart.filter(x => x < END_TL - 1e-6).length), total = plainP[nB], breaks = exportBreaks(nB);
-  const W = 2480, H = 1754, M = 90, LAB = 120, AV = W - 2 * M - LAB, X0 = M + LAB;
-  const ink = '#1a2226', muted = '#5c6a70', line = '#cfd6d9', fam = cssVar('--font-body') || 'sans-serif';
+  const P = piece, X = exportPlan(), { nB, total, spans, units, VN, VL, diffs } = X;
+  const W = 1754, H = 2480, M = 90, LAB = 40, AV = W - 2 * M - LAB, X0 = M + LAB;   // A4 upright
+  const ink = '#1a2226', muted = '#5c6a70', fam = cssVar('--font-body') || 'sans-serif';
   // each voice's notes in plain beats, sounding pitch, ties joined
   const V = exportVoices().map(ci => {
     const v = P.voices[ci], notes = [];
@@ -4158,27 +4299,45 @@ function linesPages() {
     return { ci, name: v.name, notes, lo: ms.length ? Math.min(...ms) : 60, hi: ms.length ? Math.max(...ms) : 60,
       words: (v.lyr || []).filter(w => w.t < total - 1e-6 && String(w.text || '').trim()) };
   });
-  const SEMI = 19, WORDS = 64, GAP = 26, TOPN = 40;
-  const laneH = V.map(v => (v.hi - v.lo + 2) * SEMI + WORDS);
-  const sysH = TOPN + laneH.reduce((a, b) => a + b, 0) + GAP * (V.length - 1);
-  // rows of whole bars, about 120 px a beat, stretched to the full width (the last row keeps the same scale)
+  // one band of words on top for all voices (the first voice's words; in verses one numbered line per verse),
+  // then the voices touching, then a line for each * (other words the second time through a ×2)
+  const SEMI = 19, TOPN = 30, WL = 34, FOOT_L = 32;
+  const wordsH = vn => vn * WL + 12, laneH = v => (v.hi - v.lo + 2) * SEMI;
+  const shared = V[0];
+  // rows of units, about 120 px a beat; a row ends at a pause, at the end of the verses and when full
   const rows = [];
-  for (let bi = 0; bi < nB;) {
-    let b = bi, beats = 0;
-    while (b < nB && (b === bi || (!breaks.has(b) && (beats + (plainP[b + 1] - plainP[b])) * 120 <= AV))) { beats += plainP[b + 1] - plainP[b]; b++; }
-    rows.push({ b0: bi, b1: b, t0: plainP[bi], t1: plainP[b] });
-    bi = b;
-  }
-  // full rows are stretched to the width; a row cut short by a pause (or the last one) keeps the usual scale
-  const full = rows.filter((r, i) => i < rows.length - 1 && !breaks.has(r.b1));
-  const pxFull = full.length ? Math.min(...full.map(r => AV / (r.t1 - r.t0))) : 120;
-  rows.forEach((r, i) => { r.px = full.includes(r) ? AV / (r.t1 - r.t0) : Math.min(pxFull, AV / (r.t1 - r.t0)); });
+  let cur = null;
+  units.forEach((u, i) => {
+    const prev = units[i - 1], vn = spans[u.span].vn;
+    const joins = prev && Math.abs(prev.t1 - u.t0) < 1e-6;
+    if (!cur || cur.vn !== vn || (joins && X.isBreak(u.t0)) || (cur.beats + u.t1 - u.t0) * 120 > AV) { cur = { units: [], beats: 0, vn }; rows.push(cur); }
+    cur.units.push(u); cur.beats += u.t1 - u.t0;
+  });
+  rows.forEach((r, i) => {
+    const nx = rows[i + 1];
+    r.short = !nx || nx.vn !== r.vn || X.isBreak(nx.units[0].t0);
+    r.runs = [];                                  // stretches of the song with no jump in them
+    let d = 0;
+    r.units.forEach(u => {
+      const last = r.runs[r.runs.length - 1];
+      if (last && Math.abs(last.t1 - u.t0) < 1e-6) last.t1 = u.t1; else r.runs.push({ t0: u.t0, t1: u.t1, d0: d, span: u.span });
+      d += u.t1 - u.t0;
+    });
+    r.runs.forEach(run => { run.spanEnd = r.units.filter(u => u.t0 >= run.t0 - 1e-6 && u.t1 <= run.t1 + 1e-6).map(u => u.span); });
+    r.notes = diffs.filter(df => V.some(v => v.ci === df.ci) && r.runs.some(run => df.t >= run.t0 - 1e-6 && df.t < run.t1 - 1e-6));
+    r.h = TOPN + wordsH(r.vn) + V.reduce((a, v) => a + laneH(v), 0) + (r.notes.length ? r.notes.length * FOOT_L + 10 : 0);
+  });
+  const lastVerseRow = rows.reduce((x, r, i) => r.vn > 1 ? i : x, -1);
+  // full rows are stretched to the width; a row cut short (pause, end of the verses, end) keeps the usual scale
+  const full = rows.filter(r => !r.short);
+  const pxFull = full.length ? Math.min(...full.map(r => AV / r.beats)) : 120;
+  rows.forEach(r => { r.px = r.short ? Math.min(pxFull, AV / r.beats) : AV / r.beats; });
   // rows onto pages; the first page starts with the title
-  const HEAD = 230, FOOT = 60, pageRows = [[]];
+  const HEAD = 190, FOOT = 60, pageRows = [[]];
   let y = M + HEAD;
   rows.forEach(r => {
-    if (y + sysH > H - FOOT && pageRows[pageRows.length - 1].length) { pageRows.push([]); y = M; }
-    r.y = y; pageRows[pageRows.length - 1].push(r); y += sysH + 46;
+    if (y + r.h > H - FOOT && pageRows[pageRows.length - 1].length) { pageRows.push([]); y = M; }
+    r.y = y; pageRows[pageRows.length - 1].push(r); y += r.h;
   });
   return pageRows.map((list, pi) => {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -4193,74 +4352,106 @@ function linesPages() {
       g.font = '600 26px ' + fam;
       const tempo = 'ტემპი ' + (+$('tempo').value || P.tempo) + ' წილი წუთში';
       g.fillStyle = ink; g.fillText(tempo, x, M + 150); x += g.measureText(tempo).width + 50;
-      V.forEach((v, vi) => {
+      V.forEach(v => {
         g.fillStyle = LN_COLS[v.ci % 4]; g.beginPath(); g.roundRect(x, M + 131, 54, 22, 6); g.fill();
         g.fillStyle = ink; g.fillText(v.name, x + 66, M + 150); x += 66 + g.measureText(v.name).width + 50;
       });
-      g.fillStyle = muted; g.font = '22px ' + fam;
-      g.fillText('თითო ფერი — თითო ხმა. გვერდზე უფრო მაღლა — უფრო მაღალი ნოტი; ზოლის სიგრძე — რამდენ ხანს გრძელდება. ბაცი ხაზები — წილები.', M, M + 192);
     }
     g.fillStyle = muted; g.font = '20px ' + fam; g.textAlign = 'right';
     g.fillText(P.title + '  ·  ' + (pi + 1) + ' / ' + pageRows.length, W - M, H - 34); g.textAlign = 'left';
+    const box = (text, x, bw, yb, bh) => {         // a word in a box as long as it is sung; set smaller when it doesn't fit
+      let size = 22;
+      g.font = '600 ' + size + 'px ' + fam;
+      while (size > 13 && g.measureText(text).width + 10 > bw) { size--; g.font = '600 ' + size + 'px ' + fam; }
+      g.fillStyle = '#ffffff'; g.strokeStyle = '#cfd6d9'; g.lineWidth = 1.5;
+      g.beginPath(); g.roundRect(x, yb - bh, bw, bh, 5); g.fill(); g.stroke();
+      g.save(); g.beginPath(); g.rect(x + 2, yb - bh, bw - 4, bh); g.clip();
+      g.fillStyle = ink; g.fillText(text, x + 5, yb - (bh - size) / 2 - 2); g.restore();
+    };
     list.forEach(r => {
-      const X = t => X0 + (t - r.t0) * r.px, xEnd = X(r.t1);
-      let ly = r.y + TOPN;
-      const bot = r.y + sysH;
-      // beats and bar lines, bar numbers, fermatas
-      for (let b = r.b0; b < r.b1; b++) {
-        for (let t = plainP[b] + 1; t < plainP[b + 1] - 1e-6; t++) { g.strokeStyle = '#e6eaec'; g.lineWidth = 2; g.beginPath(); g.moveTo(Math.round(X(t)) + 0.5, ly); g.lineTo(Math.round(X(t)) + 0.5, bot); g.stroke(); }
-        const xb = Math.round(X(plainP[b])) + 0.5;
-        g.strokeStyle = '#9aa6ab'; g.lineWidth = 2; g.beginPath(); g.moveTo(xb, ly - 8); g.lineTo(xb, bot); g.stroke();
-        g.fillStyle = muted; g.font = '600 22px ' + fam; g.fillText(String(b + 1), xb + 6, r.y + 24);
-        if (P.fermata.has(b + 1)) {
-          const xf = X(plainP[b + 1]) - 26;
-          g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.arc(xf, r.y + 30, 14, Math.PI, 0); g.stroke();
-          g.fillStyle = ink; g.beginPath(); g.arc(xf, r.y + 27, 3.5, 0, 2 * Math.PI); g.fill();
-        }
-      }
-      g.strokeStyle = r.b1 >= nB ? ink : '#9aa6ab'; g.lineWidth = r.b1 >= nB ? 6 : 2;
-      g.beginPath(); g.moveTo(Math.round(xEnd) - (r.b1 >= nB ? 3 : 0) + 0.5, ly - 8); g.lineTo(Math.round(xEnd) - (r.b1 >= nB ? 3 : 0) + 0.5, bot); g.stroke();
+      const ri = rows.indexOf(r), Xr = (run, t) => X0 + (run.d0 + t - run.t0) * r.px, xEnd = X0 + r.beats * r.px;
+      const wTop = r.y + TOPN, bandTop = wTop + wordsH(r.vn), bandBot = bandTop + V.reduce((a, v) => a + laneH(v), 0);
+      const bot = r.y + r.h, dividers = [bandTop];
+      // the voices: background, name, notes
+      let ly = bandTop;
+      const bandOf = {};
       V.forEach((v, vi) => {
-        const col = LN_COLS[v.ci % 4], top = ly, Y = m => top + (v.hi + 1 - m) * SEMI, wordsY = top + (v.hi - v.lo + 2) * SEMI;
-        g.fillStyle = '#f5f7f8'; g.fillRect(X0, top, xEnd - X0, wordsY - top);
-        // a faint line and the name at the left for each pitch this voice sings
-        const used = [...new Set(v.notes.map(n => n.midi))].sort((a, b) => b - a);
-        g.font = '600 18px ' + fam; g.textAlign = 'right';
-        let prevY = -1e9, prevCol = 0;
-        used.forEach(m => {                         // names a semitone apart go in two columns, so they don't overlap
-          g.strokeStyle = '#e3e8ea'; g.lineWidth = 1; g.beginPath(); g.moveTo(X0, Math.round(Y(m)) + 0.5); g.lineTo(xEnd, Math.round(Y(m)) + 0.5); g.stroke();
-          const colm = Y(m) - prevY < 22 ? 1 - prevCol : 0;
-          g.fillStyle = col; g.fillText(noteName(m), X0 - 10 - colm * 52, Y(m) + 6);
-          prevY = Y(m); prevCol = colm;
-        });
-        g.textAlign = 'left';
-        g.save(); g.translate(M - 40, (top + wordsY) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center';
+        const col = LN_COLS[v.ci % 4], top = ly, Y = m => top + (v.hi + 1 - m) * SEMI;
+        bandOf[v.ci] = { top, Y };
+        g.fillStyle = '#f5f7f8'; g.fillRect(X0, top, xEnd - X0, laneH(v));
+        g.save(); g.translate(M - 20, top + laneH(v) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center';
         g.fillStyle = col; g.font = '700 22px ' + fam; g.fillText(v.name, 0, 0); g.restore(); g.textAlign = 'left';
-        // the notes in this row, and the line from each one to the next
-        const inRow = v.notes.filter(n => n.t < r.t1 - 1e-6 && n.t + n.d > r.t0 + 1e-6);
-        g.strokeStyle = col; g.lineWidth = 4; g.globalAlpha = 0.55;
-        inRow.forEach((n, i) => {
-          const nx = inRow[i + 1];
-          if (!nx || Math.abs(n.t + n.d - nx.t) > 1e-3 || nx.midi === n.midi) return;
-          g.beginPath(); g.moveTo(X(n.t + n.d) - 3, Y(n.midi)); g.lineTo(X(nx.t) + 3, Y(nx.midi)); g.stroke();
-        });
-        g.globalAlpha = 1;
-        inRow.forEach(n => {
-          const a = Math.max(n.t, r.t0), z = Math.min(n.t + n.d, r.t1), x = X(a) + 2, w = Math.max(6, X(z) - X(a) - 5), h = SEMI * 1.5;
-          g.fillStyle = col; g.beginPath(); g.roundRect(x, Y(n.midi) - h / 2, w, h, 6); g.fill();
-          if (n.t >= r.t0 - 1e-6 && w > 46) { g.fillStyle = '#fff'; g.font = '700 19px ' + fam; g.fillText(noteName(n.midi), x + 7, Y(n.midi) + 7); }
-        });
-        // the words under the notes; one that would run into the previous word goes a line lower
-        let last = [-1e9, -1e9];
-        v.words.filter(w => w.t >= r.t0 - 1e-6 && w.t < r.t1 - 1e-6).forEach(w => {
-          const text = String(w.text).trim(), x = X(w.t) + 3;
-          g.font = '600 25px ' + fam;
-          const tw = g.measureText(text).width, row = x >= last[0] + 8 ? 0 : x >= last[1] + 8 ? 1 : 0;
-          last[row] = x + tw;
-          g.fillStyle = ink; g.fillText(text, x, wordsY + 28 + row * 28);
-        });
-        ly += laneH[vi] + GAP;
+        r.runs.forEach(run => v.notes.filter(n => n.t < run.t1 - 1e-6 && n.t + n.d > run.t0 + 1e-6).forEach(n => {
+          const a = Math.max(n.t, run.t0), z = Math.min(n.t + n.d, run.t1), x = Xr(run, a), w = Math.max(4, Xr(run, z) - x);
+          g.fillStyle = col; g.beginPath(); g.roundRect(x, Y(n.midi) - 4, w, 8, 4); g.fill();
+        }));
+        ly += laneH(v);
+        if (vi < V.length - 1) dividers.push(ly);
       });
+      // beats and bar lines, bar numbers, fermatas
+      r.runs.forEach(run => {
+        for (let b = X.barAt(run.t0); b < nB && plainP[b] < run.t1 - 1e-6; b++) {
+          for (let t = plainP[b] + 1; t < plainP[b + 1] - 1e-6; t++) if (t > run.t0 + 1e-6 && t < run.t1 - 1e-6) {
+            const xt = Math.round(Xr(run, t)) + 0.5;
+            g.strokeStyle = '#e6eaec'; g.lineWidth = 2; g.beginPath(); g.moveTo(xt, bandTop); g.lineTo(xt, bandBot); g.stroke();
+          }
+          if (plainP[b] >= run.t0 - 1e-6) {
+            const xb = Math.round(Xr(run, plainP[b])) + 0.5;
+            g.strokeStyle = '#9aa6ab'; g.lineWidth = 2; g.beginPath(); g.moveTo(xb, wTop - 8); g.lineTo(xb, bandBot); g.stroke();
+            g.fillStyle = muted; g.font = '600 20px ' + fam; g.fillText(String(b + 1), xb + 6, r.y + 22);
+          }
+          if (P.fermata.has(b + 1) && plainP[b + 1] <= run.t1 + 1e-6) {
+            const xf = Xr(run, plainP[b + 1]) - 26;
+            g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.arc(xf, r.y + 24, 12, Math.PI, 0); g.stroke();
+            g.fillStyle = ink; g.beginPath(); g.arc(xf, r.y + 21, 3, 0, 2 * Math.PI); g.fill();
+          }
+        }
+        if (X.barAt(run.t0) < nB && Math.abs(plainP[X.barAt(run.t0)] - run.t0) > 1e-6) {   // a run starting inside a bar
+          const xb = Math.round(Xr(run, run.t0)) + 0.5;
+          g.strokeStyle = '#9aa6ab'; g.lineWidth = 2; g.beginPath(); g.moveTo(xb, wTop - 8); g.lineTo(xb, bandBot); g.stroke();
+        }
+      });
+      // repeat signs: ‖: where a ×2 starts, :‖ ×2 where it ends; the end of the verses gets :‖ ×(number of verses)
+      const dots = (x) => { g.fillStyle = ink; V.forEach(v => { const mid = bandOf[v.ci].top + laneH(v) / 2; [-9, 9].forEach(dy => { g.beginPath(); g.arc(x, mid + dy, 4.5, 0, 2 * Math.PI); g.fill(); }); }); };
+      const thick = (x) => { g.strokeStyle = ink; g.lineWidth = 6; g.beginPath(); g.moveTo(x, wTop - 8); g.lineTo(x, bandBot); g.stroke(); };
+      const thin = (x) => { g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.moveTo(x, wTop - 8); g.lineTo(x, bandBot); g.stroke(); };
+      const endSign = (x, n) => {
+        thick(x - 3); thin(x - 12); dots(x - 22);
+        g.fillStyle = ink; g.font = '700 24px ' + fam; g.textAlign = 'right'; g.fillText('×' + n, x - 8, r.y + 22); g.textAlign = 'left';
+      };
+      r.runs.forEach(run => {
+        const s0 = spans.findIndex(s => Math.abs(s.t0 - run.t0) < 1e-6);
+        if (s0 >= 0 && spans[s0].rep) { const x = Math.round(Xr(run, run.t0)); thick(x + 3); thin(x + 12); dots(x + 22); }
+        spans.forEach(s => {                          // a ×2 that ends inside this run (the run then jumps)
+          if (s.rep && s.t1 > run.t0 + 1e-6 && s.t1 <= run.t1 + 1e-6) endSign(Math.round(Xr(run, s.t1)), s.rep);
+        });
+      });
+      const closes = ri === rows.length - 1 || (ri === lastVerseRow && VN > 1);
+      if (ri === lastVerseRow && VN > 1) endSign(Math.round(xEnd), VN);
+      else { g.strokeStyle = closes ? ink : '#9aa6ab'; g.lineWidth = closes ? 6 : 2; const xe = Math.round(xEnd) - (closes ? 3 : 0) + 0.5; g.beginPath(); g.moveTo(xe, wTop - 8); g.lineTo(xe, bandBot); g.stroke(); }
+      // the words, once for all voices; in verses one numbered line for each verse
+      g.fillStyle = '#fbfcfc'; g.fillRect(X0, wTop, xEnd - X0, bandTop - wTop);
+      if (shared) for (let k = 0; k < r.vn; k++) {
+        const off = r.vn > 1 ? k * VL : 0, yb = wTop + 8 + (k + 1) * WL - 4;
+        if (r.vn > 1) { g.fillStyle = muted; g.font = '600 18px ' + fam; g.textAlign = 'right'; g.fillText((k + 1) + '.', X0 - 6, yb - 8); g.textAlign = 'left'; }
+        r.runs.forEach(run => shared.words.filter(w => w.t < run.t1 + off - 1e-6 && w.t + w.d > run.t0 + off + 1e-6).forEach(w => {
+          const x = Xr(run, Math.max(w.t - off, run.t0)) + 2, bw = Math.max(10, Xr(run, Math.min(w.t + w.d - off, run.t1)) - x - 3);
+          box(w.t - off >= run.t0 - 1e-6 ? String(w.text).trim() : '', x, bw, yb, 30);
+        }));
+      }
+      // * where a voice sings other words the second time, and those words under the row
+      r.notes.forEach((df, j) => {
+        const v = V.find(x => x.ci === df.ci), run = r.runs.find(rn => df.t >= rn.t0 - 1e-6 && df.t < rn.t1 - 1e-6), b = bandOf[df.ci];
+        const n = v.notes.find(x => x.t <= df.t + 1e-6 && x.t + x.d > df.t + 1e-6) || v.notes.find(x => x.t >= df.t - 1e-6);
+        const mark = '*'.repeat(j + 1), x = Xr(run, df.t) + 2, yy = n ? b.Y(n.midi) - 10 : b.top + 22;
+        g.fillStyle = LN_COLS[v.ci % 4]; g.font = '700 26px ' + fam; g.fillText(mark, x, yy);
+        const txt = mark + ' ' + v.name + ', მეორედ: ' + df.texts.map(t => (r.vn > 1 ? (t.k + 1) + '. ' : '') + t.text).join('   ');
+        g.font = '600 21px ' + fam; g.fillStyle = ink; g.fillText(txt, X0, bandBot + 8 + (j + 1) * FOOT_L - 8);
+      });
+      // thin lines between the voices, drawn last so the next voice's background doesn't cover them
+      g.strokeStyle = '#8d9aa0'; g.lineWidth = 1.5;
+      dividers.forEach(yy => { g.beginPath(); g.moveTo(X0, Math.round(yy) + 0.5); g.lineTo(xEnd, Math.round(yy) + 0.5); g.stroke(); });
+      g.strokeStyle = '#5c6a70'; g.lineWidth = 3; g.beginPath(); g.moveTo(X0, bot); g.lineTo(xEnd, bot); g.stroke();   // thicker line under each row
     });
     const bin = atob(c.toDataURL('image/jpeg', 0.9).split(',')[1]), bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
