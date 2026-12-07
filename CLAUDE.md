@@ -125,3 +125,8 @@ Plain JavaScript, no frameworks. Colours are CSS variables on `:root` with dark-
 - Words are printed once for all voices (the first printed voice's words, under the top staff / one band on top).
   Where a voice's words differ the second time through a ×2, that voice gets a * and the other words
   (lines: a line under the row; notes: "* მეორედ" and the words as lyrics under that voice).
+
+## Phones run lighter (heat)
+- `PHONE` = `(pointer: coarse)`. On phones: `tick()` redraws at most every 30 ms (~30 fps; singStep still every
+  frame), `viewDpr()` caps canvas sharpness at 1.5 for the roll and piano view, and `pumpPitch()` reads the pitch at
+  most every 48 ms (~20/s), CREPE or the basic detector. Computers are unchanged.

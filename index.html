@@ -495,6 +495,8 @@ body.studio .user-only { display: none !important; }
 </div>
 
 <script>
+// a touch screen: drawn and listened to more lightly (see tick)
+const PHONE = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
 /*DATA*/
 // No song is built in: the songs always come from songs.json. This one silent bar only gives the page
 // something to stand on until they have loaded, or when they can't be.
@@ -1060,12 +1062,18 @@ function seekTo(c) {
   showPos(c1);
   if (was) startPlay(c1);
 }
+// Phones (touch screens) get lighter work, so they don't heat up: the picture is redrawn about 30 times a
+// second instead of 60, at no more than 1.5 canvas pixels per screen pixel, and the pitch is read about 20 times
+// a second (see pumpPitch).
+function viewDpr() { const d = window.devicePixelRatio || 1; return PHONE ? Math.min(d, 1.5) : d; }
+let tickDrawn = 0;
 function tick() {
   if (!session) return;
   const pos = (ctx.currentTime - session.t0) / session.bd;
   if (pos > session.total + 0.5) { stopAudio(); showPos(0); if (sing.on) singFinish(); return; }
   if (sing.on) singStep(pos);
-  showPos(Math.max(0, Math.min(session.total, pos)));
+  const now = performance.now();
+  if (!PHONE || now - tickDrawn >= 30) { tickDrawn = now; showPos(Math.max(0, Math.min(session.total, pos))); }
   raf = requestAnimationFrame(tick);
 }
 
@@ -1100,7 +1108,7 @@ function draw() {
   if (!piece) return;
   if (pv.on) { drawPiano(); return; }
   const within = locate(cursor).within;
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = viewDpr();
   const G = geo(), W = G.W, X = G.X;
   const staff = viewMode === 'staff' && !ed.on;
   const laneH = staff ? 104 : (ed.on && ed.range ? edLaneH() : (nV <= 3 ? 84 : 66) + (sing.on ? 24 : 0)) + lyPad(), top = 24, gap = 8;
@@ -1236,7 +1244,7 @@ function pvLayout(W) {
   return { lo, hi, ww, bw, rect };
 }
 function drawPiano() {
-  const dpr = window.devicePixelRatio || 1, W = Math.max(240, $('pianowrap').clientWidth || 600);
+  const dpr = viewDpr(), W = Math.max(240, $('pianowrap').clientWidth || 600);
   const keyH = 92, fallH = Math.max(200, Math.min(440, Math.round(window.innerHeight * 0.46))), H = fallH + keyH;
   if (pcv.width !== Math.round(W * dpr) || pcv.height !== Math.round(H * dpr)) {
     pcv.width = Math.round(W * dpr); pcv.height = Math.round(H * dpr); pcv.style.height = H + 'px';
@@ -3056,6 +3064,8 @@ async function crepeRun(x) {
 function pumpPitch() {
   if (sing.busy) return;
   const now = ctx.currentTime;
+  if (PHONE && now - (sing.pumpAt || 0) < 0.048) return;     // phones: about 20 readings a second
+  sing.pumpAt = now;
   sing.an.getFloatTimeDomainData(sing.buf);
   if (CREPE.state === 'ready') {
     const x = crepeFrame(sing.buf, ctx.sampleRate, sing.det), tc = now - 0.032;
@@ -3844,7 +3854,7 @@ $('keyForget').addEventListener('click', () => {
 // index.html?studio) is the full app: reading scores, the transcription, editing mode and projects.
 // The library is songs.json next to this page ({ songs: [score, …] }); no song is built into this file.
 var STUDIO = /[?&]studio\b/.test(location.search);
-const BUILD = '6 Dec 2026, 17:50';   // shown in the header, to see which version a browser has
+const BUILD = '7 Dec 2026, 21:40';   // shown in the header, to see which version a browser has
 document.body.classList.toggle('studio', STUDIO);
 $('appName').textContent = (STUDIO ? 'პოლიფონიის სტუდია' : 'პოლიფონიის ფლეიერი') + ' \u00B7 ვერსია ' + BUILD;
 if (STUDIO) document.title = 'პოლიფონიის სტუდია';
