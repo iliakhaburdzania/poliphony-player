@@ -130,3 +130,60 @@ Plain JavaScript, no frameworks. Colours are CSS variables on `:root` with dark-
 - `PHONE` = `(pointer: coarse)`. On phones: `tick()` redraws at most every 30 ms (~30 fps; singStep still every
   frame), `viewDpr()` caps canvas sharpness at 1.5 for the roll and piano view, and `pumpPitch()` reads the pitch at
   most every 48 ms (~20/s), CREPE or the basic detector. Computers are unchanged.
+
+## Metronome while playing
+- Tick box `#metro` (მეტრონომი) in the transport, remembered in `pp.metro`. `startPlay` builds `session.clicks`
+  (every beat of every bar, strong on beat 1, none in fermata/breath extra time, across repeats) and `metroPump()`
+  (called from `audioPump`, 0.4 s lookahead) schedules them into `session.metG`; toggling sets that gain, so it
+  works instantly mid-play. Not for audio-file pieces.
+
+## Aghdgomasa Shensa re-barred (11 Dec)
+- All bars are 4 beats now (15 bars); notes and word times unchanged, notes crossing a bar line are tied (~). The 6 silent bars at the end were dropped. A copy of the old songs.json is not kept in the repo (git history has it).
+
+## PDF repeats, revised (11 Dec)
+- Verses are no longer drawn with repeat signs: just stacked numbered word lines. The ×2 must have the same notes
+  AND the same printed words; verses whose words differ between the two times are printed whole, separately, after
+  the stacked block (labelled with their number). Silent endings are not printed.
+- Printed words = `exportPlan().words`: each voice's words where no earlier printed voice sings a word (so solo
+  lines of მეორე show). Notes PDF puts each word under the staff of the voice it came from.
+
+
+## Notes PDF word spacing (11 Dec)
+- `pianoPdf` sets OSMD EngravingRules after load: HorizontalBetweenLyricsDistance 1.0, BetweenSyllableMinimumDistance 1.2, LyricsXPaddingFactorForLongLyrics 1.8 (threshold 0), no lyric overlap into the next bar, so stacked verse words don't collide.
+
+## Song text page (11 Dec)
+- songs.json songs may have "text": the words as plain text (verses separated by an empty line). Kept through the studio (piece.text -> meta.text). `textPages(W,H)` draws title + text as the last page(s) of both PDFs (one or two columns, more pages if long). All five songs have it; edit it in songs.json.
+
+## * notes and ×2 choice (11 Dec, 21:10)
+- ×2 candidates of one length: prefer one starting a phrase (a note right after silence), then most verses, then earliest (დილა: starts at "და ქურდულად", beat 18, all 4 verses).
+- A voice singing other words the second time gets only a * over the note (both PDFs); `exportNotes(X)` writes the explanation on the last page (`textPages(W,H,notes)`), e.g. "მეორე: გამეორებისას ამ ნოტზე ერთად მღერის ამ და წინა ორი ნოტის სიტყვებს — 1. „თვით მთვარე“ …" (df.join = how many notes before are combined).
+- songs.json დილა: second-time splits in verses 3/4 made equal to the first (ჩა|ან, ბნელ|ე) so all verses fold.
+
+## PDF layout (11 Dec, 21:45)
+- Words are at the bottom: lines PDF draws the shared words band under the voices; notes PDF puts each word under the lowest staff with a note starting there (`holder`).
+- Marked word gets "*" (e.g. რე*) in both; the * explanation is at the bottom of the same page (`footNotes`; notes PDF finds the page via osmd.GraphicSheet measureListIndex, reserves PageBottomMargin; lines PDF reserves footHeight when paging). The last page has only title + text.
+- ×2: lines PDF shades the part, bracket with a "2X" tag on top, heavier repeat signs; notes PDF "2X ▶" at the start and "◀ 2X" at the end besides repeat barlines.
+- ×2 word check allows up to 2 differing words (≤ 1 per 6 words); they become * notes. So exporting only მეორე still folds დილა with the * (11 Dec 21:55).
+
+## 11 Dec 22:05
+- OSMD 1.9 pads a note for a long lyric only for the FIRST lyric entry it reads (VexFlowConverter, loop breaks after one), so the notes PDF writes each note's <lyric>s widest first (vertical order still by number, LyricVersesNumbers sorted). Fixes stacked-verse words overlapping.
+- No * above notes any more (only on the word + page-bottom note).
+- Pause line breaks restored in exportPlan (cuts: last bar line inside a silence, or mid-bar where singing resumes; breath marks).
+- Notes PDF: LyricsYMarginToBottomLine 1.8, LyricsYOffsetToStaffHeight 1.5 so stems never touch the words.
+- Text page: "(რე)*" marks in songs.json text; kept with the * note at the page bottom when that voice is printed, otherwise brackets/star removed (11 Dec 22:25). დილა text now written exactly as sung (და at line ends, 2× marks).
+- Text page repeat boxes: in songs.json "text", lines between a line "[" and a line "]2×" are drawn in a box with "2×" beside it (11 Dec 22:40). დილა and სამიათას texts use it.
+
+## 11 Dec 22:55
+- ×2 choice: fewest differing words first (then phrase start, verses, earliest). Stops სამიათას getting a bogus * ("ათ" vs "სა") from a ×2 starting one syllable early.
+- Notes PDF: every word goes under the BOTTOM staff — on its note, or on its rest (rests split at word starts, lyrics on rests; OSMD reads lyrics on rests). Only where the bottom voice holds a note through a word does it go to the lowest staff with a note starting there. `lyricsAt()` builds the verse lyrics (widest first).
+- Lyric spacing: HorizontalBetweenLyricsDistance 1.5, padding factor 1.6, padding reductions 0 (notes spread out instead of words colliding).
+
+## 11 Dec 23:10
+- Notes PDF: ALL words on the bottom staff. Its held notes are split (tied) where a word starts, rests are split too; lyrics go on those pieces.
+- OSMD caps bar widening for lyrics at MaximumLyricsElongationFactor (2.5) — set to 10, that was the remaining overlap (long words on long notes/rests get no xPadding: OSMD pads only notes followed within 1/4).
+
+## Soft line breaks at pauses (12 Dec)
+- A pause starts a new line only if it falls late in the line. Lines PDF: row already >= 60% full (row.why = part/pause/full; short rows = not "full"). Notes PDF: two-pass — render with no pause breaks, read osmd.GraphicSheet system/measure x positions, break at pauses at >= 60% of their system, re-load + re-render (applyRules again). `notesUnits(X, breakSet)` re-joins bar pieces split at pauses that do not break.
+
+## Words at the end of the PDFs (12 Dec 11:15)
+- `addWords(canvases, W, H, notes, used, limit, hasNotes)` replaces textPages: puts title + words under the music on the last page when they fit (1 or 2 columns), else new page(s). Words text bigger (40px at A4 1754 wide). linesPages now returns {canvases, used, limit, hasNotes}; notes PDF finds where the music ends with `inkBottom()` (pixel scan). `canvasJpeg(c)` converts.

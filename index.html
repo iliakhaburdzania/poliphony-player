@@ -471,6 +471,7 @@ body.studio .user-only { display: none !important; }
       <label for="reps">გამეორება</label>
       <select id="reps"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select>
     </div>
+    <label class="chk" title="დაკვრისას ყოველ წილზე წკაპუნი, ტაქტის პირველზე უფრო მაღალი; შეიძლება ჩაირთოს და გამოირთოს დაკვრის დროს"><input type="checkbox" id="metro"> მეტრონომი</label>
     <div class="status" id="status">ტაქტი 1</div>
     <div class="seek" title="გადაათრიეთ ნებისმიერ ადგილას, ან დააწკაპეთ ნოტებზე">
       <label for="seek">პოზიცია</label>
@@ -609,6 +610,7 @@ function normalizePiece(raw) {
     piece: {
       title: String(raw.title || 'უსათაურო').slice(0, 120),
       subtitle: String(raw.subtitle || '').slice(0, 200),
+      text: String(raw.text || '').slice(0, 20000),
       tempo: Math.max(40, Math.min(160, Math.round(Number(raw.tempo)) || 72)),
       reps: Math.max(1, Math.min(3, Math.round(Number(raw.repeatTimes)) || 1)), transpose,
       voices: parts, breath: nums(raw.breathAfter), fermata: nums(raw.fermataBars), lyrics,
@@ -923,12 +925,48 @@ let audioJobs = null, audioTimer = 0;
 function audioLater(at, fn) { if (audioJobs) audioJobs.push({ at, fn }); else fn(); }
 function audioPump() {
   if (!audioJobs) return;
+  metroPump();
   if (!audioJobs.sorted) { audioJobs.sort((a, b) => a.at - b.at); audioJobs.sorted = true; }
   const until = ctx.currentTime + 3;
   let k = 0;
   while (k < audioJobs.length && audioJobs[k].at < until) { try { audioJobs[k].fn(); } catch (e) { /* skip a broken note */ } k++; }
   if (k) audioJobs.splice(0, k);
   if (!audioTimer) audioTimer = setInterval(audioPump, 250);
+}
+// Metronome along the music: a click on every beat of every bar (higher on the first), none in the extra time
+// of fermatas and breaths. Clicks are scheduled only a moment ahead and go through their own gain, so the
+// tick box works at once while playing.
+function metroClicks(c0) {
+  const out = [];
+  if (!piece || piece.audio) return out;
+  const reps = +$('reps').value;
+  for (let p = 0; p < reps; p++) barStart.forEach((bs, b) => {
+    if (bs >= PASS - 1e-6) return;
+    const len = lenOf(piece.voices[0].bars[b]);
+    for (let k = 0; k < len - 1e-6; k++) { const at = p * (PASS + GAP) + bs + k; if (at >= c0 - 1e-6 && at < PASS + p * (PASS + GAP) - 1e-6) out.push({ at, strong: k === 0 }); }
+  });
+  return out.sort((a, b) => a.at - b.at);
+}
+function metroPump() {
+  const S = session;
+  if (!S || !S.clicks) return;
+  const until = ctx.currentTime + 0.4;
+  while (S.clickK < S.clicks.length) {
+    const c = S.clicks[S.clickK], t = S.t0 + c.at * S.bd;
+    if (t >= until) break;
+    S.clickK++;
+    if (t < ctx.currentTime - 0.01) continue;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square'; o.frequency.value = c.strong ? 1568 : 1046;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(c.strong ? 0.14 : 0.1, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    o.connect(g); g.connect(S.metG); o.start(t); o.stop(t + 0.1);
+    o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (e) { /* gone */ } };
+  }
+}
+function metroSet() {
+  const on = $('metro').checked;
+  lsSet('pp.metro', on ? '1' : '');
+  if (session && session.metG) session.metG.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.01);
 }
 function startPlay(from) {
   stopAudio();
@@ -1027,7 +1065,8 @@ function startPlay(from) {
       }
     });
   }
-  session = { t0, bd, master, oscs, out, reps, total };
+  const metG = ctx.createGain(); metG.gain.value = $('metro').checked ? 1 : 0; metG.connect(ctx.destination);
+  session = { t0, bd, master, oscs, out, reps, total, metG, clicks: metroClicks(c0), clickK: 0 };
   audioPump();
   syncButtons();
   showPos(c0);
@@ -1043,6 +1082,7 @@ function stopAudio() {
   cancelAnimationFrame(raf);
   session.oscs.forEach(o => { try { o.stop(); } catch (e) { /* not started */ } });
   try { session.master.disconnect(); } catch (e) { /* already gone */ }
+  try { session.metG.disconnect(); } catch (e) { /* already gone */ }
   session = null;
 }
 function pausePlay() {
@@ -1401,7 +1441,7 @@ function edFromPiece() {
     return { name: v.name, shift: v.shift, notes, lyr: v.lyrExplicit ? v.lyr.map(x => ({ t: x.t, d: x.d, text: x.text })) : undefined };
   });
   ed.model = {
-    meta: { title: piece.title, subtitle: piece.subtitle, tempo: +$('tempo').value || piece.tempo, repeatTimes: piece.reps,
+    meta: { title: piece.title, subtitle: piece.subtitle, text: piece.text || undefined, tempo: +$('tempo').value || piece.tempo, repeatTimes: piece.reps,
       end: piece.end, transpose: piece.transpose || 0, breathAfter: [...piece.breath].sort((a, b) => a - b), fermataBars: [...piece.fermata].sort((a, b) => a - b), lyrics: piece.lyrics.slice() },
     barLen, parts
   };
@@ -2389,6 +2429,8 @@ function singCountStop() {
   syncButtons();
 }
 $('playAll').addEventListener('click', togglePlay);
+$('metro').checked = lsGet('pp.metro') === '1';
+$('metro').addEventListener('change', metroSet);
 // Space plays and pauses anywhere on the page, except while typing in the transcription box
 const typing = el => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|number|email|password|url)$/i.test(el.type)) || el.isContentEditable);
 document.addEventListener('keydown', e => {
@@ -3854,7 +3896,7 @@ $('keyForget').addEventListener('click', () => {
 // index.html?studio) is the full app: reading scores, the transcription, editing mode and projects.
 // The library is songs.json next to this page ({ songs: [score, …] }); no song is built into this file.
 var STUDIO = /[?&]studio\b/.test(location.search);
-const BUILD = '7 Dec 2026, 21:40';   // shown in the header, to see which version a browser has
+const BUILD = '12 Dec 2026, 11:15';   // shown in the header, to see which version a browser has
 document.body.classList.toggle('studio', STUDIO);
 $('appName').textContent = (STUDIO ? 'პოლიფონიის სტუდია' : 'პოლიფონიის ფლეიერი') + ' \u00B7 ვერსია ' + BUILD;
 if (STUDIO) document.title = 'პოლიფონიის სტუდია';
@@ -4059,12 +4101,14 @@ function exportBreaks(nB) {
   return out;
 }
 // Repeats, for both PDF exports. Verses: when the song begins with the same music several times over (the same
-// notes in every voice that is printed), that music is printed once with the words of each time stacked and
-// numbered; whatever follows the last verse (an ending) is printed after it. Inside a verse (or the whole song
-// when there are no verses) the longest passage sung twice straight after itself (the same notes; only the
-// length of its last note may differ) is printed once with a ×2 repeat; where a voice's words are different the
-// second time, that voice gets a * with those words. Words are printed once for all voices: those of the first
-// voice printed. Returns the spans of plain beats to print and the pieces of bars ("units") they make.
+// notes in every voice that is printed), that music is printed once with the words of each verse stacked and
+// numbered. Inside a verse (or the whole song when there are no verses) the longest passage sung twice straight
+// after itself with the same notes (only its last note may be longer) AND the same words is printed once with a
+// ×2 repeat. A verse whose words differ between those two times is printed separately, whole, after the stacked
+// verses; then whatever follows the verses (an ending). Words are printed once for all voices: each word comes
+// from the first printed voice singing at that moment. Where another voice's own words differ the second time
+// through the ×2, that voice gets a * with those words. Returns the spans of plain beats to print, each with the
+// verse offsets whose words it shows ("offs") and their labels, and the pieces of bars ("units") they make.
 function exportPlan() {
   const P = piece, nB = Math.max(1, barStart.filter(x => x < END_TL - 1e-6).length), total = plainP[nB], vs = exportVoices();
   const breaks = exportBreaks(nB), eq = (x, y) => Math.abs(x - y) < 1e-6;
@@ -4077,6 +4121,14 @@ function exportPlan() {
     if (n >= 2 && n * p > VN * VP) { VP = p; VN = n; }
   }
   const VL = VN > 1 ? plainP[VP] : 0, R = VN > 1 ? VL : total;          // beats in one verse; where the ×2 is looked for
+  // the words of all voices together: a voice's word is taken where no voice printed before it sings a word
+  const words = [];
+  vs.forEach(ci => (P.voices[ci].lyr || []).forEach(w => {
+    const tx = String(w.text || '').trim();
+    if (!tx || w.t >= total - 1e-6 || words.some(x => x.t < w.t + w.d - 1e-6 && w.t < x.t + x.d - 1e-6)) return;
+    words.push({ t: w.t, d: w.d, text: tx, ci });
+  }));
+  words.sort((a, b) => a.t - b.t);
   const evs = vs.map(ci => {
     const out = [];
     P.voices[ci].bars.slice(0, nB).forEach((bar, bi) => bar.forEach(n => { if (!n.rest) out.push({ t: plainP[bi] + n.off, d: n.dur, m: n.midi, tie: !!n.tie }); }));
@@ -4092,26 +4144,72 @@ function exportPlan() {
     });
     return same && notes >= 4 && !crosses(a) && !crosses(a + L) && !crosses(a + 2 * L);
   };
-  let IA = 0, IL = 0;
-  // inside verses the ×2 may not start or end exactly where the verse does (the repeat signs would clash)
-  for (let L = Math.floor(R) / 2; L >= 4 && !IL; L -= 0.5)
-    for (let a = VN > 1 ? 0.5 : 0; a + 2 * L <= R + 1e-6 - (VN > 1 ? 0.5 : 0); a += 0.5) if (twice(a, L)) { IA = a; IL = L; break; }
-  const spans = [];
-  if (IL) {
-    if (IA > 1e-6) spans.push({ t0: 0, t1: IA });
-    spans.push({ t0: IA, t1: IA + IL, rep: 2 });
-    if (IA + 2 * IL < R - 1e-6) spans.push({ t0: IA + 2 * IL, t1: R });
-  } else spans.push({ t0: 0, t1: R });
-  spans.forEach(s => { s.vn = VN; });
-  if (R < total - 1e-6) spans.push({ t0: VN * VL, t1: total, vn: 1 });
+  const within = (a, b) => words.filter(w => w.t >= a - 1e-6 && w.t < b - 1e-6);
+  // the same words both times; one or two words that differ are allowed (they get a * and a note at the page bottom),
+  // so a voice that sings a little differently the second time (მეორე's "თვით მთვარე") still folds when printed alone
+  const wordDiffs = (a, L) => {                    // how many words differ the second time; -1: not the same words at all
+    const A = within(a, a + L), B = within(a + L, a + 2 * L);
+    if (A.length !== B.length || !A.length || !A.every((w, i) => Math.abs(B[i].t - L - w.t) < 0.02)) return -1;
+    const n = A.filter((w, i) => B[i].text !== w.text).length;
+    return n <= Math.min(2, Math.floor(A.length / 6)) ? n : -1;
+  };
+  const sameWords = (a, L) => wordDiffs(a, L) >= 0;
+  let IA = 0, IL = 0, group = [];
+  // of the passages of one length, the one starting where a phrase starts (a note right after a pause) is taken
+  // before an earlier one; the one repeated in the most verses before one repeated in fewer
+  const phrase = a => a < 1e-6 || (evs.some(ev => ev.some(e => eq(e.t, a))) && evs.every(ev => !ev.some(e => e.t < a - 1e-6 && e.t + e.d > a - 0.5 + 1e-6)));
+  for (let L = Math.floor(R) / 2; L >= 4 && !IL; L -= 0.5) {
+    const found = [];
+    for (let a = 0; a + 2 * L <= R + 1e-6; a += 0.5) {
+      if (!twice(a, L)) continue;
+      const gr = [];
+      for (let k = 0; k < VN; k++) if (sameWords(a + k * VL, L)) gr.push(k);
+      if (gr.length) found.push({ a, gr, nd: gr.reduce((n, k) => n + wordDiffs(a + k * VL, L), 0) });
+    }
+    // exactly the same words beats a start that cuts a word off the phrase before (სამიათას: not from "სა")
+    found.sort((x, y) => (x.nd - y.nd) || (phrase(y.a) - phrase(x.a)) || (y.gr.length - x.gr.length) || (x.a - y.a));
+    if (found.length) { IA = found[0].a; IL = L; group = found[0].gr; }
+  }
+  if (!IL) group = Array.from({ length: VN }, (_, k) => k);
+  const lab = k => VN > 1 ? (k + 1) + '.' : '';
+  const spans = [], offs = group.map(k => k * VL), labels = group.map(lab);
+  let block = 0;
+  const add = (t0, t1, extra) => { if (t1 > t0 + 1e-6) spans.push(Object.assign({ t0, t1, offs, labels, block }, extra)); };
+  if (IL) { add(0, IA); add(IA, IA + IL, { rep: 2 }); add(IA + 2 * IL, R); } else add(0, R);
+  const sounds = (a, b) => vs.some(ci => P.voices[ci].bars.slice(0, nB).some((bar, bi) => bar.some(n => !n.rest && plainP[bi] + n.off < b - 1e-6 && plainP[bi] + n.off + n.dur > a + 1e-6)));
+  for (let k = 0; k < VN; k++) if (VN > 1 && !group.includes(k)) { block++; spans.push({ t0: k * VL, t1: (k + 1) * VL, offs: [0], labels: [lab(k)], block }); }
+  if (VN > 1 && R < total - 1e-6 && sounds(VN * VL, total)) { block++; spans.push({ t0: VN * VL, t1: total, offs: [0], labels: [''], block }); }
   const barAt = t => { let b = 0; while (b < nB - 1 && plainP[b + 1] <= t + 1e-6) b++; return b; };
+  // a new line after every pause: where all printed voices are silent and then sing again, the line breaks at the
+  // last bar line inside the silence, or (a pause inside a bar) where the singing comes back; breath marks too
+  const cuts = [], all = [];
+  vs.forEach(ci => P.voices[ci].bars.slice(0, nB).forEach((bar, bi) => bar.forEach(n => { if (!n.rest) all.push([plainP[bi] + n.off, plainP[bi] + n.off + n.dur]); })));
+  all.sort((x, y) => x[0] - y[0]);
+  let reach = all.length ? all[0][1] : 0;
+  for (let i = 1; i < all.length; i++) {
+    const [s0, e0] = all[i];
+    if (s0 > reach + 1e-6) {
+      let at = s0;
+      for (let b = 1; b < nB; b++) if (plainP[b] >= reach - 1e-6 && plainP[b] <= s0 + 1e-6) at = plainP[b];
+      cuts.push(at);
+    }
+    reach = Math.max(reach, e0);
+  }
+  breaks.forEach(b => { if (P.breath.has(b)) cuts.push(plainP[b]); });
   const units = [];
-  spans.forEach((s, si) => { for (let t = s.t0; t < s.t1 - 1e-6;) { const b = barAt(t), e = Math.min(s.t1, plainP[b + 1]); units.push({ t0: t, t1: e, b, span: si }); t = e; } });
-  // the words that are different the second time through the ×2, per voice: { ci, t (first time, first verse), texts: [{ k, text }] }
+  spans.forEach((s, si) => {
+    for (let t = s.t0; t < s.t1 - 1e-6;) {
+      const b = barAt(t);
+      let e = Math.min(s.t1, plainP[b + 1]);
+      cuts.forEach(c => { if (c > t + 1e-6 && c < e - 1e-6) e = c; });
+      units.push({ t0: t, t1: e, b, span: si }); t = e;
+    }
+  });
+  // a voice's own words that are different the second time through the ×2, in the stacked verses: { ci, t, texts: [{ k, text }] }
   const diffs = [];
   if (IL) vs.forEach(ci => {
     const L = (P.voices[ci].lyr || []).filter(w => String(w.text || '').trim()), found = new Map();
-    for (let k = 0; k < VN; k++) {
+    group.forEach(k => {
       const o = k * VL;
       L.filter(w => w.t >= o + IA + IL - 1e-6 && w.t < o + IA + 2 * IL - 1e-6).forEach(w => {
         const t = w.t - IL - o, f = L.find(x => Math.abs(x.t - (t + o)) < 0.02);
@@ -4120,14 +4218,35 @@ function exportPlan() {
         if (!found.has(key)) { found.set(key, { ci, t, texts: [] }); diffs.push(found.get(key)); }
         found.get(key).texts.push({ k, text: w.text.trim() });
       });
-    }
+    });
   });
-  const isBreak = t => [...breaks].some(b => eq(plainP[b], t));
-  return { nB, total, breaks, isBreak, VN, VL, IA, IL, spans, units, diffs, barAt };
+  diffs.forEach(df => {                             // "the words of this note and the n before it, sung together"
+    const L = (P.voices[df.ci].lyr || []).filter(w => String(w.text || '').trim()).sort((a, b) => a.t - b.t);
+    df.name = P.voices[df.ci].name;
+    df.join = 0;
+    for (let n = 1; n <= 4 && !df.join; n++) if (df.texts.every(x => {
+      const i = L.findIndex(w => Math.abs(w.t - (df.t + x.k * VL)) < 0.02);
+      return i >= n && L.slice(i - n, i + 1).map(w => w.text.trim()).join('') === x.text.replace(/\s+/g, '');
+    })) df.join = n;
+  });
+  const isBreak = t => cuts.some(c => eq(c, t));
+  return { nB, total, breaks, isBreak, cuts, VN, VL, IA, IL, spans, units, diffs, barAt, words };
 }
-function pianoScoreXml() {
+// The measures of the notes PDF: the plan's pieces of bars, joined again where a pause inside a bar does not start a
+// new line (breakSet: the plain times, toFixed(3), where a new line starts).
+function notesUnits(X, breakSet) {
+  const out = [];
+  X.units.forEach(u => {
+    const p = out[out.length - 1];
+    if (p && p.b === u.b && p.span === u.span && Math.abs(p.t1 - u.t0) < 1e-6 && !breakSet.has(u.t0.toFixed(3))) p.t1 = u.t1;
+    else out.push(Object.assign({}, u));
+  });
+  return out;
+}
+function pianoScoreXml(breakSet) {
+  breakSet = breakSet || new Set();
   const P = piece, fifths = mxKey(), names = fifths < 0 ? MX_FLAT : MX_SHARP;
-  const X = exportPlan(), { nB, units, spans, VN, VL, diffs } = X;
+  const X = exportPlan(), { spans, VN, diffs } = X, units = notesUnits(X, breakSet);
   const keyAlter = {};                             // what the key signature does to each letter
   'FCGDAEB'.split('').forEach((st, i) => { keyAlter[st] = fifths > i ? 1 : 0; });
   'BEADGCF'.split('').forEach((st, i) => { if (-fifths > i) keyAlter[st] = -1; });
@@ -4147,21 +4266,57 @@ function pianoScoreXml() {
     return g.reduce((x, vi) => x + avgOf(vi), 0) / g.length >= 57 ? '<sign>G</sign><line>2</line>' : '<sign>F</sign><line>4</line>';
   };
   const partName = g => g.length > 1 ? 'ბანი' : P.voices[g[0]].name;
-  const sharedCi = exportVoices()[0];                // its words are the words of all voices, under the top staff
-  const verseEnd = units.reduce((x, u, i) => spans[u.span].vn > 1 ? i : x, -1);
+  const W = X.words;                                 // the words of all voices together
+  // each word goes under the lowest staff with a note starting at that moment, so the words sit at the bottom
+  const onsets = {};
+  exportVoices().forEach(vi => {
+    const set = onsets[vi] = new Set();
+    let prev = null;
+    P.voices[vi].bars.slice(0, X.nB).forEach((bar, bi) => bar.forEach(n => {
+      if (n.rest) { prev = null; return; }
+      const t = plainP[bi] + n.off;
+      if (!(prev && prev.tie && prev.midi === n.midi && Math.abs(prev.end - t) < 1e-3)) set.add(t.toFixed(3));
+      prev = { tie: n.tie, midi: n.midi, end: t + n.dur };
+    }));
+  });
+  const bottomV = groups[groups.length - 1][0], sounding = {};
+  exportVoices().forEach(vi => { sounding[vi] = []; P.voices[vi].bars.slice(0, X.nB).forEach((bar, bi) => bar.forEach(n => { if (!n.rest) sounding[vi].push([plainP[bi] + n.off, plainP[bi] + n.off + n.dur]); })); });
+  const silentAt = (vi, t) => !sounding[vi].some(([a, b]) => a <= t + 1e-6 && t < b - 1e-6);
+  // every word under the bottom staff: on its note starting there, or on its rest; only where the bottom voice holds
+  // a note through the word does the word go to the lowest staff with a note starting there
+  const holder = W.map(w => {
+    return bottomV;                                  // always the bottom staff (its notes are split for the words)
+    for (let gi = groups.length - 1; gi >= 0; gi--) for (let p = groups[gi].length - 1; p >= 0; p--) if (onsets[groups[gi][p]].has(w.t.toFixed(3))) return groups[gi][p];
+    return w.ci;
+  });
+  const lyricsAt = (vi, at, sp, numbered) => {      // the <lyric>s of every verse for the note or rest at plain time "at"
+    const lyr = [];
+    sp.offs.forEach((o, li) => {
+      const wi = W.findIndex((w, i) => holder[i] === vi && Math.abs(w.t - (at + o)) < 0.02);
+      if (wi < 0) return;
+      const nk = sp.block + ':' + li, prefix = sp.labels[li] && !numbered[nk] ? sp.labels[li] + ' ' : '';
+      if (prefix) numbered[nk] = true;
+      const el = wordEl(W, wi, li + 1, prefix, starred(vi, at, li, sp) ? '*' : '');
+      if (el) lyr.push([(prefix + W[wi].text).length + 1, el]);
+    });
+    // OSMD widens the space after a note only for the first lyric it reads there; the verse lines still sit in
+    // number order, so the longest word is written first and every verse gets room
+    return lyr.sort((x, y) => y[0] - x[0]).map(x => x[1]).join('');
+  };
+  const starred = (vi0, t, li, sp) => sp.block === 0 && diffs.some(d => Math.abs(d.t - t) < 0.02 && d.texts.some(x => x.k * X.VL === sp.offs[li]));
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0">\n'
     + ' <work><work-title>' + mxEsc(P.title) + '</work-title></work>\n'
     + ' <identification>' + (P.subtitle ? '<creator type="composer">' + mxEsc(P.subtitle) + '</creator>' : '') + '<encoding><software>Polyphony Studio</software></encoding></identification>\n'
     + ' <part-list>' + groups.map((g, gi) => '<score-part id="P' + (gi + 1) + '"><part-name>' + mxEsc(partName(g)) + '</part-name></score-part>').join('') + '</part-list>\n';
-  const wordEl = (L, wi, num, prefix) => {
+  const wordEl = (L, wi, num, prefix, mark) => {
     const t = L[wi].text.trim(), goes = /-$/.test(t), came = wi > 0 && /-\s*$/.test(L[wi - 1].text);
     const word = t.replace(/-+$/, '');
-    return word ? '<lyric number="' + num + '"><syllabic>' + (goes ? (came ? 'middle' : 'begin') : (came ? 'end' : 'single')) + '</syllabic><text>' + mxEsc(prefix + word) + '</text></lyric>' : '';
+    return word ? '<lyric number="' + num + '"><syllabic>' + (goes ? (came ? 'middle' : 'begin') : (came ? 'end' : 'single')) + '</syllabic><text>' + mxEsc(prefix + word + (mark || '')) + '</text></lyric>' : '';
   };
   groups.forEach((g, gi) => {
     xml += ' <part id="P' + (gi + 1) + '">\n';
     const tiedIn = g.map(() => null);                // pitch tied over from the measure before, per voice of this staff
-    const numbered = [];                             // verse numbers already written before the first word of each verse
+    const numbered = {};                             // verse numbers already written before the first word of each line
     let lastTime = '';
     units.forEach((u, mi) => {
       const bi = u.b, o0 = u.t0 - plainP[bi], o1 = u.t1 - plainP[bi], sp = spans[u.span];
@@ -4169,10 +4324,10 @@ function pianoScoreXml() {
       if (!joinsPrev) tiedIn.fill(null);
       const full = lenOf(P.voices[0].bars[bi]), len = o1 - o0, barDiv = Math.max(MX_DIV / 4, Math.round(len * MX_DIV));
       const whole = Math.abs(full - Math.round(full)) < 1e-3, time = whole ? Math.round(full) + '/4' : Math.round(full * 2) + '/8';
-      const newSys = mi > 0 && ((joinsPrev && X.isBreak(u.t0)) || spans[prev.span].vn !== sp.vn);
+      const newSys = mi > 0 && ((joinsPrev && breakSet.has(u.t0.toFixed(3))) || spans[prev.span].block !== sp.block);
       const firstOfSpan = !prev || prev.span !== u.span, lastOfSpan = !next || next.span !== u.span;
       xml += '  <measure number="' + (mi + 1) + '"' + (len < full - 1e-6 ? ' implicit="yes"' : '') + '>\n' + (newSys ? '   <print new-system="yes"/>\n' : '');
-      if ((firstOfSpan && sp.rep) || (mi === 0 && VN > 1)) xml += '   <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>\n';
+      if (firstOfSpan && sp.rep) xml += '   <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>\n';
       if (mi === 0 || time !== lastTime) {
         xml += '   <attributes>' + (mi === 0 ? '<divisions>' + MX_DIV + '</divisions><key><fifths>' + fifths + '</fifths></key>' : '')
           + '<time><beats>' + time.split('/')[0] + '</beats><beat-type>' + time.split('/')[1] + '</beat-type></time>'
@@ -4180,18 +4335,33 @@ function pianoScoreXml() {
         lastTime = time;
       }
       if (mi === 0 && gi === 0) xml += '   <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>' + P.tempo + '</per-minute></metronome></direction-type><sound tempo="' + P.tempo + '"/></direction>\n';
-      const times = lastOfSpan && sp.rep ? sp.rep : mi === verseEnd && VN > 1 ? VN : 0;
-      if (times && gi === 0) xml += '   <direction placement="above"><direction-type><words font-weight="bold">×' + times + '</words></direction-type><offset>' + Math.max(0, barDiv - MX_DIV) + '</offset></direction>\n';
+      // the part sung twice: "2X ▶" where it starts, "◀ 2X" where it ends, besides the repeat signs
+      if (firstOfSpan && sp.rep && gi === 0) xml += '   <direction placement="above"><direction-type><words font-weight="bold" font-size="18">' + sp.rep + 'X ▶</words></direction-type></direction>\n';
+      if (lastOfSpan && sp.rep && gi === 0) xml += '   <direction placement="above"><direction-type><words font-weight="bold" font-size="18">◀ ' + sp.rep + 'X</words></direction-type><offset>' + Math.max(0, barDiv - MX_DIV) + '</offset></direction>\n';
       g.forEach((vi, pos) => {
         const v = P.voices[vi], bar = (v.bars[bi] || []).filter(n => n.off >= o0 - 1e-6 && n.off < o1 - 1e-6).sort((x, y) => x.off - y.off), acc = {};
         const tail = '<voice>' + (pos + 1) + '</voice>', stem = g.length > 1 ? '<stem>' + (pos === 0 ? 'up' : 'down') + '</stem>' : '';
-        const rest = d => {
+        const rest = d => {                          // a rest from "cur"; on the bottom staff it is split where words start
           if (d <= 0) return;
-          if (d === barDiv) { xml += '   <note><rest measure="yes"/><duration>' + d + '</duration>' + tail + '</note>\n'; return; }
-          mxSplit(d).forEach(pc => {
-            xml += '   <note><rest/><duration>' + pc.d + '</duration>' + tail + '<type>' + pc.type + '</type>' + '<dot/>'.repeat(pc.dots)
-              + (pc.triplet ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>' : '') + '</note>\n';
+          const r0 = u.t0 + cur / MX_DIV, cutsR = new Set();
+          let wordAtStart = false;
+          if (vi === bottomV) W.forEach((w, i) => {
+            if (holder[i] !== vi) return;
+            sp.offs.forEach(o => {
+              const t = w.t - o;
+              if (Math.abs(t - r0) < 0.02) wordAtStart = true;
+              else if (t > r0 + 1e-6 && t < r0 + d / MX_DIV - 1e-6) cutsR.add(Math.round((t - r0) * MX_DIV));
+            });
           });
+          if (d === barDiv && !cutsR.size && !wordAtStart) { xml += '   <note><rest measure="yes"/><duration>' + d + '</duration>' + tail + '</note>\n'; return; }
+          const bounds = [0, ...[...cutsR].sort((a, b) => a - b), d];
+          for (let j = 0; j < bounds.length - 1; j++) {
+            const wds = vi === bottomV ? lyricsAt(vi, r0 + bounds[j] / MX_DIV, sp, numbered) : '';
+            mxSplit(bounds[j + 1] - bounds[j]).forEach((pc, q) => {
+              xml += '   <note><rest/><duration>' + pc.d + '</duration>' + tail + '<type>' + pc.type + '</type>' + '<dot/>'.repeat(pc.dots)
+                + (pc.triplet ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>' : '') + (q === 0 ? wds : '') + '</note>\n';
+            });
+          }
         };
         if (pos > 0) xml += '   <backup><duration>' + barDiv + '</duration></backup>\n';
         let cur = 0, tieNext = null;
@@ -4201,24 +4371,22 @@ function pianoScoreXml() {
           if (n.rest) return;                        // rests come out of the gaps between the notes
           rest(s0 - cur);
           const midi = n.midi + v.shift, [step, alter] = names[((midi % 12) + 12) % 12], oct = Math.floor(midi / 12) - 1;
-          const pieces = mxSplit(e0 - s0), cont = cur === 0 && s0 === 0 && tiedIn[pos] === midi;   // carries on a tied note
+          const cont = cur === 0 && s0 === 0 && tiedIn[pos] === midi;   // carries on a tied note
           const fermata = P.fermata && P.fermata.has(bi + 1) && n.off + n.dur >= full - 0.01;
           const at = plainP[bi] + n.off, tiesOn = n.tie && (e0 < barDiv || joinsNext);
-          let words = '';
-          if (vi === sharedCi && !cont) {            // the words of every verse, numbered at the start of the verses
-            const L = v.lyr || [];
-            for (let k = 0; k < sp.vn; k++) {
-              const wi = L.findIndex(w => Math.abs(w.t - (at + k * VL)) < 0.02);
-              if (wi < 0) continue;
-              const prefix = sp.vn > 1 && !numbered[k] ? (k + 1) + '. ' : '';
-              if (prefix) numbered[k] = true;
-              words += wordEl(L, wi, k + 1, prefix);
-            }
+          // the bottom staff carries all the words: a note held while a word starts is split there (tied), so the
+          // word sits under it; each piece gets the words of every verse that start with it
+          const segB = [s0];
+          if (vi === bottomV) {
+            const cutsN = new Set();
+            W.forEach(w => sp.offs.forEach(o => { const c = Math.round((w.t - o - u.t0) * MX_DIV); if (c > s0 && c < e0) cutsN.add(c); }));
+            segB.push(...[...cutsN].sort((a, b) => a - b));
           }
-          const dif = !cont && diffs.find(d => d.ci === vi && Math.abs(d.t - at) < 0.02);
-          if (dif) {                                 // this voice sings other words here the second time
-            xml += '   <direction placement="above"><direction-type><words font-weight="bold">* მეორედ</words></direction-type>' + tail + '</direction>\n';
-            dif.texts.forEach(x => { words += '<lyric number="' + (x.k + 1) + '"><syllabic>single</syllabic><text>' + mxEsc('*' + x.text) + '</text></lyric>'; });
+          segB.push(e0);
+          const pieces = [];
+          for (let j = 0; j < segB.length - 1; j++) {
+            const wds = vi === bottomV || j === 0 ? lyricsAt(vi, u.t0 + segB[j] / MX_DIV, sp, numbered) : '';
+            mxSplit(segB[j + 1] - segB[j]).forEach((pc, q) => pieces.push(Object.assign({ lyr: q === 0 ? wds : '' }, pc)));
           }
           pieces.forEach((pc, k) => {
             const stop = k > 0 || cont, start = k < pieces.length - 1 || (tiesOn && k === pieces.length - 1);
@@ -4230,7 +4398,7 @@ function pianoScoreXml() {
             xml += '   <note><pitch><step>' + step + '</step>' + (alter ? '<alter>' + alter + '</alter>' : '') + '<octave>' + oct + '</octave></pitch><duration>' + pc.d + '</duration>'
               + (stop ? '<tie type="stop"/>' : '') + (start ? '<tie type="start"/>' : '') + tail + '<type>' + pc.type + '</type>' + '<dot/>'.repeat(pc.dots) + accEl
               + (pc.triplet ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>' : '')
-              + stem + (nots ? '<notations>' + nots + '</notations>' : '') + (k === 0 ? words : '') + '</note>\n';
+              + stem + (nots ? '<notations>' + nots + '</notations>' : '') + pc.lyr + '</note>\n';
           });
           cur = s0 + pieces.reduce((x, pc) => x + pc.d, 0);
           tieNext = tiesOn && e0 >= barDiv ? midi : null;
@@ -4239,8 +4407,7 @@ function pianoScoreXml() {
         tiedIn[pos] = tieNext;
       });
       if (lastOfSpan && sp.rep) xml += '   <barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward" times="' + sp.rep + '"/></barline>\n';
-      else if (mi === verseEnd && VN > 1) xml += '   <barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward" times="' + VN + '"/></barline>\n';
-      else if (!next) xml += '   <barline location="right"><bar-style>light-heavy</bar-style></barline>\n';
+      else if (!next || spans[next.span].block !== sp.block) xml += '   <barline location="right"><bar-style>light-heavy</bar-style></barline>\n';
       xml += '  </measure>\n';
     });
     xml += ' </part>\n';
@@ -4290,8 +4457,144 @@ function pdfFromJpegs(pages, title) {
 // notes, the beats are faint lines and the bars are numbered. Pitches are the sounding ones. Drawn here on
 // canvases and written with pdfFromJpegs, no library and no internet needed.
 const LN_COLS = ['#b5432b', '#1f6f8b', '#6b4fa0', '#9a7400'];
+// The last page of both PDFs: the title and the song's words as plain text ("text" in songs.json), verses
+// separated by an empty line; long texts go into two columns, then onto more pages. W x H in pixels (A4 upright).
+// Returns [{ jpeg, w, h }], none when the song has no text.
+// the * notes at the bottom of a page, above a thin line, wrapped to the width
+function footNotes(g, W, H, notes, bottomPad, dry) {
+  const k = W / 1754, M = 100 * k, fam = cssVar('--font-body') || 'sans-serif', size = 24 * k, lh = 36 * k;
+  g.font = '600 ' + size + 'px ' + fam;
+  const lines = [];
+  notes.forEach(nt => {
+    let line = '';
+    nt.split(' ').forEach(w => { const t = line ? line + ' ' + w : w; if (line && g.measureText(t).width > W - 2 * M) { lines.push(line); line = '    ' + w; } else line = t; });
+    lines.push(line);
+  });
+  if (dry) return lines.length * lh + 30 * k;
+  let y = H - (bottomPad == null ? 70 * k : bottomPad) - lines.length * lh;
+  g.strokeStyle = '#8d9aa0'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(M, y - 6 * k); g.lineTo(M + 500 * k, y - 6 * k); g.stroke();
+  g.fillStyle = '#1a2226';
+  lines.forEach(l => { y += lh; g.fillText(l, M, y - 10 * k); });
+  return lines.length * lh + 30 * k;
+}
+function footHeight(n) { return n ? n * 2 * 36 + 40 : 0; }   // lines PDF: room a page keeps for n * notes (two lines each at most)
+function exportNotes(X) {
+  const num = ['', 'ერთი', 'ორი', 'სამი', 'ოთხი'];
+  return X.diffs.map((df, i) => '*'.repeat(i + 1) + ' ' + df.name + ' ხმა: გამეორებისას '
+    + (df.join ? 'მღერის ამ და წინა ' + num[df.join] + ' ნოტის შესაბამის სიტყვებს' : 'ამ ნოტზე მღერის') + ': '
+    + df.texts.map(t => (X.VN > 1 ? (t.k + 1) + '. ' : '') + '„' + t.text + '“').join('   '));
+}
+function canvasJpeg(c) {
+  const bin = atob(c.toDataURL('image/jpeg', 0.9).split(',')[1]), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { jpeg: bytes, w: c.width, h: c.height };
+}
+// where the drawing on a white canvas ends (the lowest row with anything dark on it), in pixels
+function inkBottom(c) {
+  const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data, w = c.width;
+  for (let y = c.height - 1; y >= 0; y--) for (let x = 0; x < w; x += 2) { const i = (y * w + x) * 4; if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) return y; }
+  return 0;
+}
+// The song's words ("text" in songs.json) at the end of both PDFs: under the music on the last page when they fit
+// there (in one or two columns), otherwise on pages of their own; centred, verses apart, the parts sung several
+// times (a line "[" ... a line "]2×") boxed with "2×" beside them. "(რე)*" marks a syllable explained by a * note;
+// without those notes (the voice isn't printed) the brackets and star are left out, with them the notes go at the
+// bottom of the page with the words (unless that page has them already).
+// cvs: the canvases of the pages (more may be added); used: where the music on the last one ends; limit: the lowest
+// the words may go on it (above its own notes); hasNotes: the last page already shows the notes.
+function addWords(cvs, W, H, notes, used, limit, hasNotes) {
+  notes = notes || [];
+  let text = String(piece.text || '').replace(/\r/g, '').trim();
+  if (!notes.length) text = text.replace(/\(([^()]*)\)\*+/g, '$1');
+  if (!text) return;
+  const k = W / 1754, M = 110 * k, fam = cssVar('--font-body') || 'sans-serif', ink = '#1a2226';
+  const size = 40 * k, lh = 58 * k, gapV = 32 * k, PAD = 26 * k, GUT = 70 * k;
+  const isOpen = l => l.trim() === '[', closeOf = l => { const m = l.trim().match(/^\]\s*(\d+)\s*[×xX]?$/); return m ? +m[1] : 0; };
+  const meas = document.createElement('canvas').getContext('2d');
+  meas.font = size + 'px ' + fam;
+  // the verses, wrapped to a column width: [{ lines: [{ t, rep }], h }]
+  const verses = colW => text.split(/\n\s*\n/).map(st => {
+    const lines = [];
+    let rep = null, nRep = 0;
+    st.split('\n').forEach(l => {
+      if (isOpen(l)) { rep = { n: 0, w: 0 }; nRep++; return; }
+      const n = closeOf(l);
+      if (n) { if (rep) rep.n = n; rep = null; return; }
+      const room = colW - (rep ? 2 * PAD + 80 * k : 0);
+      let line = '';
+      l.trim().split(' ').forEach(w => { const t = line ? line + ' ' + w : w; if (line && meas.measureText(t).width > room) { lines.push({ t: line, rep }); line = w; } else line = t; });
+      lines.push({ t: line, rep });
+      if (rep) rep.w = Math.max(rep.w, ...lines.filter(x => x.rep === rep).map(x => meas.measureText(x.t).width));
+    });
+    return { lines, h: lines.length * lh + nRep * 20 * k };
+  });
+  // verses into columns of the given height; null when they don't all fit
+  const fit = (cols, avail) => {
+    const colW = cols === 1 ? W - 2 * M : (W - 2 * M - GUT) / 2, vs = verses(colW), out = [[]];
+    let h = 0;
+    for (const v of vs) {
+      const add = (out[out.length - 1].length ? gapV : 0) + v.h;
+      if (h + add > avail) { if (out.length === cols || !out[out.length - 1].length) return null; out.push([]); h = 0; }
+      h += (out[out.length - 1].length ? gapV : 0) + v.h; out[out.length - 1].push(v);
+    }
+    return { cols: out, colW };
+  };
+  const draw = (g, lay, top) => lay.cols.forEach((col, ci) => {
+    const mid = M + ci * (lay.colW + GUT) + lay.colW / 2;
+    let y = top;
+    col.forEach((v, vi) => {
+      if (vi) y += gapV;
+      v.lines.forEach((l, i) => {
+        const first = l.rep && (i === 0 || v.lines[i - 1].rep !== l.rep), last = l.rep && (i === v.lines.length - 1 || v.lines[i + 1].rep !== l.rep);
+        if (first) { l.rep.y0 = y; y += 10 * k; }
+        g.fillStyle = ink; g.font = size + 'px ' + fam; g.textAlign = 'center'; g.fillText(l.t, mid, y + size); g.textAlign = 'left';
+        y += lh;
+        if (last) {                                 // the box round the lines sung several times, and how many times
+          y += 10 * k;
+          const bw = l.rep.w + 2 * PAD + 8 * k, bx = mid - bw / 2, by = l.rep.y0 + 2 * k, bh = y - l.rep.y0 - 4 * k;
+          g.fillStyle = 'rgba(240, 190, 60, 0.12)'; g.beginPath(); g.roundRect(bx, by, bw, bh, 12 * k); g.fill();
+          g.strokeStyle = '#b07800'; g.lineWidth = 3 * k; g.stroke();
+          if (l.rep.n) { g.fillStyle = '#b07800'; g.font = '700 ' + (36 * k) + 'px ' + fam; g.fillText(l.rep.n + '×', bx + bw + 14 * k, by + bh / 2 + 12 * k); }
+        }
+      });
+    });
+  });
+  const footH = notes.length ? footNotes(meas, W, H, notes, null, true) + 20 * k : 0;
+  // 1. under the music on the last page, with a smaller title
+  const last = cvs[cvs.length - 1];
+  if (last) {
+    const top = used + 70 * k, bottom = (hasNotes ? limit : Math.min(limit, H - 60 * k - footH)) - 20 * k, titleH = 80 * k;
+    const lay = fit(1, bottom - top - titleH) || fit(2, bottom - top - titleH);
+    if (lay) {
+      const g = last.getContext('2d');
+      g.strokeStyle = '#8d9aa0'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(W / 2 - 300 * k, top); g.lineTo(W / 2 + 300 * k, top); g.stroke();
+      g.fillStyle = ink; g.font = '700 ' + (46 * k) + 'px ' + fam; g.textAlign = 'center'; g.fillText(piece.title, W / 2, top + 60 * k); g.textAlign = 'left';
+      draw(g, lay, top + titleH);
+      if (notes.length && !hasNotes) footNotes(g, W, H, notes);
+      return;
+    }
+  }
+  // 2. pages of their own: the title, then the verses (two columns when one is not enough), the notes at the bottom
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); cvs.push(c); return g; };
+  let g = mk();
+  g.fillStyle = ink; g.font = '700 ' + (58 * k) + 'px ' + fam; g.textAlign = 'center'; g.fillText(piece.title, W / 2, M + 50 * k); g.textAlign = 'left';
+  const top = M + 130 * k, avail = H - M - footH - top;
+  let lay = fit(1, avail) || fit(2, avail);
+  if (!lay) {                                       // longer than a page: two columns a page, as many pages as it takes
+    const colW = (W - 2 * M - GUT) / 2, vs = verses(colW), pagesL = [[[]]];
+    let h = 0;
+    vs.forEach(v => {
+      let pg = pagesL[pagesL.length - 1], col = pg[pg.length - 1];
+      const add = (col.length ? gapV : 0) + v.h;
+      if (h + add > avail && col.length) { if (pg.length < 2) pg.push([]); else pagesL.push([[]]); h = 0; pg = pagesL[pagesL.length - 1]; col = pg[pg.length - 1]; }
+      h += (col.length ? gapV : 0) + v.h; col.push(v);
+    });
+    pagesL.forEach((cols, i) => { if (i) g = mk(); draw(g, { cols, colW }, i ? M : top); });
+  } else draw(g, lay, top);
+  if (notes.length) footNotes(g, W, H, notes);
+}
 function linesPages() {
-  const P = piece, X = exportPlan(), { nB, total, spans, units, VN, VL, diffs } = X;
+  const P = piece, X = exportPlan(), { nB, total, spans, units, VN, diffs } = X;
   const W = 1754, H = 2480, M = 90, LAB = 40, AV = W - 2 * M - LAB, X0 = M + LAB;   // A4 upright
   const ink = '#1a2226', muted = '#5c6a70', fam = cssVar('--font-body') || 'sans-serif';
   // each voice's notes in plain beats, sounding pitch, ties joined
@@ -4311,21 +4614,24 @@ function linesPages() {
   });
   // one band of words on top for all voices (the first voice's words; in verses one numbered line per verse),
   // then the voices touching, then a line for each * (other words the second time through a ×2)
-  const SEMI = 19, TOPN = 30, WL = 34, FOOT_L = 32;
+  const SEMI = 19, TOPN = 50, WL = 34;
+  const noteTexts = exportNotes(X);
   const wordsH = vn => vn * WL + 12, laneH = v => (v.hi - v.lo + 2) * SEMI;
-  const shared = V[0];
+  const shared = X.words;
   // rows of units, about 120 px a beat; a row ends at a pause, at the end of the verses and when full
   const rows = [];
   let cur = null;
   units.forEach((u, i) => {
-    const prev = units[i - 1], vn = spans[u.span].vn;
+    const prev = units[i - 1], sp = spans[u.span];
     const joins = prev && Math.abs(prev.t1 - u.t0) < 1e-6;
-    if (!cur || cur.vn !== vn || (joins && X.isBreak(u.t0)) || (cur.beats + u.t1 - u.t0) * 120 > AV) { cur = { units: [], beats: 0, vn }; rows.push(cur); }
+    // a pause starts a new row only when the row is already 60 % full; otherwise the row goes on
+    const why = !cur || cur.block !== sp.block ? 'part' : (joins && X.isBreak(u.t0) && cur.beats * 120 >= 0.6 * AV) ? 'pause' : (cur.beats + u.t1 - u.t0) * 120 > AV ? 'full' : '';
+    if (why) { cur = { units: [], beats: 0, block: sp.block, offs: sp.offs, labels: sp.labels, vn: sp.offs.length, why }; rows.push(cur); }
     cur.units.push(u); cur.beats += u.t1 - u.t0;
   });
   rows.forEach((r, i) => {
     const nx = rows[i + 1];
-    r.short = !nx || nx.vn !== r.vn || X.isBreak(nx.units[0].t0);
+    r.short = !nx || nx.why !== 'full';
     r.runs = [];                                  // stretches of the song with no jump in them
     let d = 0;
     r.units.forEach(u => {
@@ -4334,22 +4640,23 @@ function linesPages() {
       d += u.t1 - u.t0;
     });
     r.runs.forEach(run => { run.spanEnd = r.units.filter(u => u.t0 >= run.t0 - 1e-6 && u.t1 <= run.t1 + 1e-6).map(u => u.span); });
-    r.notes = diffs.filter(df => V.some(v => v.ci === df.ci) && r.runs.some(run => df.t >= run.t0 - 1e-6 && df.t < run.t1 - 1e-6));
-    r.h = TOPN + wordsH(r.vn) + V.reduce((a, v) => a + laneH(v), 0) + (r.notes.length ? r.notes.length * FOOT_L + 10 : 0);
+    r.notes = r.block !== 0 ? [] : diffs.filter(df => V.some(v => v.ci === df.ci) && r.runs.some(run => df.t >= run.t0 - 1e-6 && df.t < run.t1 - 1e-6));
+    r.h = TOPN + wordsH(r.vn) + V.reduce((a, v) => a + laneH(v), 0);
   });
-  const lastVerseRow = rows.reduce((x, r, i) => r.vn > 1 ? i : x, -1);
   // full rows are stretched to the width; a row cut short (pause, end of the verses, end) keeps the usual scale
   const full = rows.filter(r => !r.short);
   const pxFull = full.length ? Math.min(...full.map(r => AV / r.beats)) : 120;
   rows.forEach(r => { r.px = r.short ? Math.min(pxFull, AV / r.beats) : AV / r.beats; });
   // rows onto pages; the first page starts with the title
   const HEAD = 190, FOOT = 60, pageRows = [[]];
-  let y = M + HEAD;
+  let y = M + HEAD, onPage = new Set();
   rows.forEach(r => {
-    if (y + r.h > H - FOOT && pageRows[pageRows.length - 1].length) { pageRows.push([]); y = M; }
+    const withR = new Set([...onPage, ...r.notes]);
+    if (y + r.h > H - FOOT - footHeight(withR.size) && pageRows[pageRows.length - 1].length) { pageRows.push([]); y = M; onPage = new Set(); }
     r.y = y; pageRows[pageRows.length - 1].push(r); y += r.h;
+    r.notes.forEach(n => onPage.add(n));
   });
-  return pageRows.map((list, pi) => {
+  const cvs = pageRows.map((list, pi) => {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
@@ -4378,10 +4685,14 @@ function linesPages() {
       g.save(); g.beginPath(); g.rect(x + 2, yb - bh, bw - 4, bh); g.clip();
       g.fillStyle = ink; g.fillText(text, x + 5, yb - (bh - size) / 2 - 2); g.restore();
     };
+    const pageNotes = [...new Set(list.flatMap(r => r.notes))].sort((a, b) => diffs.indexOf(a) - diffs.indexOf(b));
+    if (pageNotes.length) footNotes(g, W, H, pageNotes.map(df => noteTexts[diffs.indexOf(df)]), FOOT);
     list.forEach(r => {
       const ri = rows.indexOf(r), Xr = (run, t) => X0 + (run.d0 + t - run.t0) * r.px, xEnd = X0 + r.beats * r.px;
-      const wTop = r.y + TOPN, bandTop = wTop + wordsH(r.vn), bandBot = bandTop + V.reduce((a, v) => a + laneH(v), 0);
-      const bot = r.y + r.h, dividers = [bandTop];
+      // from the top: bar numbers and the 2X bracket, the voices, then the words of all voices at the bottom
+      const bandTop = r.y + TOPN, bandBot = bandTop + V.reduce((a, v) => a + laneH(v), 0), wTop = bandBot, wBot = wTop + wordsH(r.vn);
+      const lnTop = bandTop - 8, lnBot = wBot;
+      const bot = r.y + r.h, dividers = [bandBot];
       // the voices: background, name, notes
       let ly = bandTop;
       const bandOf = {};
@@ -4398,6 +4709,20 @@ function linesPages() {
         ly += laneH(v);
         if (vi < V.length - 1) dividers.push(ly);
       });
+      // the part sung twice: shaded, with a bracket and 2X over it
+      r.runs.forEach(run => spans.forEach(s => {
+        if (!s.rep || s.t1 <= run.t0 + 1e-6 || s.t0 >= run.t1 - 1e-6) return;
+        const xa = Xr(run, Math.max(s.t0, run.t0)), xb = Xr(run, Math.min(s.t1, run.t1));
+        g.fillStyle = 'rgba(240, 190, 60, 0.16)'; g.fillRect(xa, bandTop, xb - xa, wBot - bandTop);
+        const yb = r.y + 12, opens = s.t0 >= run.t0 - 1e-6, ends = s.t1 <= run.t1 + 1e-6;
+        g.strokeStyle = '#b07800'; g.lineWidth = 4; g.beginPath();
+        g.moveTo(xa + 4, opens ? bandTop - 4 : yb); g.lineTo(xa + 4, yb); g.lineTo(xb - 4, yb); g.lineTo(xb - 4, ends ? bandTop - 4 : yb); g.stroke();
+        if (opens) {
+          g.font = '700 24px ' + fam; const lbl = s.rep + 'X', lw = g.measureText(lbl).width + 18;
+          g.fillStyle = '#b07800'; g.beginPath(); g.roundRect(xa + 14, yb - 14, lw, 28, 8); g.fill();
+          g.fillStyle = '#fff'; g.fillText(lbl, xa + 23, yb + 9);
+        }
+      }));
       // beats and bar lines, bar numbers, fermatas
       r.runs.forEach(run => {
         for (let b = X.barAt(run.t0); b < nB && plainP[b] < run.t1 - 1e-6; b++) {
@@ -4407,28 +4732,25 @@ function linesPages() {
           }
           if (plainP[b] >= run.t0 - 1e-6) {
             const xb = Math.round(Xr(run, plainP[b])) + 0.5;
-            g.strokeStyle = '#9aa6ab'; g.lineWidth = 2; g.beginPath(); g.moveTo(xb, wTop - 8); g.lineTo(xb, bandBot); g.stroke();
-            g.fillStyle = muted; g.font = '600 20px ' + fam; g.fillText(String(b + 1), xb + 6, r.y + 22);
+            g.strokeStyle = '#9aa6ab'; g.lineWidth = 2; g.beginPath(); g.moveTo(xb, lnTop); g.lineTo(xb, lnBot); g.stroke();
+            g.fillStyle = muted; g.font = '600 20px ' + fam; g.fillText(String(b + 1), xb + 6, r.y + 44);
           }
           if (P.fermata.has(b + 1) && plainP[b + 1] <= run.t1 + 1e-6) {
             const xf = Xr(run, plainP[b + 1]) - 26;
-            g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.arc(xf, r.y + 24, 12, Math.PI, 0); g.stroke();
-            g.fillStyle = ink; g.beginPath(); g.arc(xf, r.y + 21, 3, 0, 2 * Math.PI); g.fill();
+            g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.arc(xf, r.y + 42, 12, Math.PI, 0); g.stroke();
+            g.fillStyle = ink; g.beginPath(); g.arc(xf, r.y + 39, 3, 0, 2 * Math.PI); g.fill();
           }
         }
         if (X.barAt(run.t0) < nB && Math.abs(plainP[X.barAt(run.t0)] - run.t0) > 1e-6) {   // a run starting inside a bar
           const xb = Math.round(Xr(run, run.t0)) + 0.5;
-          g.strokeStyle = '#9aa6ab'; g.lineWidth = 2; g.beginPath(); g.moveTo(xb, wTop - 8); g.lineTo(xb, bandBot); g.stroke();
+          g.strokeStyle = '#9aa6ab'; g.lineWidth = 2; g.beginPath(); g.moveTo(xb, lnTop); g.lineTo(xb, lnBot); g.stroke();
         }
       });
       // repeat signs: ‖: where a ×2 starts, :‖ ×2 where it ends; the end of the verses gets :‖ ×(number of verses)
       const dots = (x) => { g.fillStyle = ink; V.forEach(v => { const mid = bandOf[v.ci].top + laneH(v) / 2; [-9, 9].forEach(dy => { g.beginPath(); g.arc(x, mid + dy, 4.5, 0, 2 * Math.PI); g.fill(); }); }); };
-      const thick = (x) => { g.strokeStyle = ink; g.lineWidth = 6; g.beginPath(); g.moveTo(x, wTop - 8); g.lineTo(x, bandBot); g.stroke(); };
-      const thin = (x) => { g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.moveTo(x, wTop - 8); g.lineTo(x, bandBot); g.stroke(); };
-      const endSign = (x, n) => {
-        thick(x - 3); thin(x - 12); dots(x - 22);
-        g.fillStyle = ink; g.font = '700 24px ' + fam; g.textAlign = 'right'; g.fillText('×' + n, x - 8, r.y + 22); g.textAlign = 'left';
-      };
+      const thick = (x) => { g.strokeStyle = ink; g.lineWidth = 7; g.beginPath(); g.moveTo(x, lnTop); g.lineTo(x, lnBot); g.stroke(); };
+      const thin = (x) => { g.strokeStyle = ink; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, lnTop); g.lineTo(x, lnBot); g.stroke(); };
+      const endSign = (x, n) => { thick(x - 4); thin(x - 14); dots(x - 25); };
       r.runs.forEach(run => {
         const s0 = spans.findIndex(s => Math.abs(s.t0 - run.t0) < 1e-6);
         if (s0 >= 0 && spans[s0].rep) { const x = Math.round(Xr(run, run.t0)); thick(x + 3); thin(x + 12); dots(x + 22); }
@@ -4436,42 +4758,44 @@ function linesPages() {
           if (s.rep && s.t1 > run.t0 + 1e-6 && s.t1 <= run.t1 + 1e-6) endSign(Math.round(Xr(run, s.t1)), s.rep);
         });
       });
-      const closes = ri === rows.length - 1 || (ri === lastVerseRow && VN > 1);
-      if (ri === lastVerseRow && VN > 1) endSign(Math.round(xEnd), VN);
-      else { g.strokeStyle = closes ? ink : '#9aa6ab'; g.lineWidth = closes ? 6 : 2; const xe = Math.round(xEnd) - (closes ? 3 : 0) + 0.5; g.beginPath(); g.moveTo(xe, wTop - 8); g.lineTo(xe, bandBot); g.stroke(); }
-      // the words, once for all voices; in verses one numbered line for each verse
-      g.fillStyle = '#fbfcfc'; g.fillRect(X0, wTop, xEnd - X0, bandTop - wTop);
-      if (shared) for (let k = 0; k < r.vn; k++) {
-        const off = r.vn > 1 ? k * VL : 0, yb = wTop + 8 + (k + 1) * WL - 4;
-        if (r.vn > 1) { g.fillStyle = muted; g.font = '600 18px ' + fam; g.textAlign = 'right'; g.fillText((k + 1) + '.', X0 - 6, yb - 8); g.textAlign = 'left'; }
-        r.runs.forEach(run => shared.words.filter(w => w.t < run.t1 + off - 1e-6 && w.t + w.d > run.t0 + off + 1e-6).forEach(w => {
+      const closes = ri === rows.length - 1 || rows[ri + 1].block !== r.block;
+      { g.strokeStyle = closes ? ink : '#9aa6ab'; g.lineWidth = closes ? 6 : 2; const xe = Math.round(xEnd) - (closes ? 3 : 0) + 0.5; g.beginPath(); g.moveTo(xe, lnTop); g.lineTo(xe, lnBot); g.stroke(); }
+      // the words, once for all voices, under the voices; in verses one numbered line for each verse
+      for (let k = 0; k < r.vn; k++) {
+        const off = r.offs[k], yb = wTop + 8 + (k + 1) * WL - 4;
+        if (r.labels[k]) { g.fillStyle = muted; g.font = '600 18px ' + fam; g.textAlign = 'right'; g.fillText(r.labels[k], X0 - 6, yb - 8); g.textAlign = 'left'; }
+        r.runs.forEach(run => shared.filter(w => w.t < run.t1 + off - 1e-6 && w.t + w.d > run.t0 + off + 1e-6).forEach(w => {
           const x = Xr(run, Math.max(w.t - off, run.t0)) + 2, bw = Math.max(10, Xr(run, Math.min(w.t + w.d - off, run.t1)) - x - 3);
-          box(w.t - off >= run.t0 - 1e-6 ? String(w.text).trim() : '', x, bw, yb, 30);
+          const star = r.block === 0 && diffs.some(d => Math.abs(d.t - (w.t - off)) < 0.02 && d.texts.some(q => q.k * X.VL === off));
+          box(w.t - off >= run.t0 - 1e-6 ? String(w.text).trim() + (star ? '*' : '') : '', x, bw, yb, 30);
         }));
       }
       // * where a voice sings other words the second time, and those words under the row
       r.notes.forEach((df, j) => {
         const v = V.find(x => x.ci === df.ci), run = r.runs.find(rn => df.t >= rn.t0 - 1e-6 && df.t < rn.t1 - 1e-6), b = bandOf[df.ci];
         const n = v.notes.find(x => x.t <= df.t + 1e-6 && x.t + x.d > df.t + 1e-6) || v.notes.find(x => x.t >= df.t - 1e-6);
-        const mark = '*'.repeat(j + 1), x = Xr(run, df.t) + 2, yy = n ? b.Y(n.midi) - 10 : b.top + 22;
-        g.fillStyle = LN_COLS[v.ci % 4]; g.font = '700 26px ' + fam; g.fillText(mark, x, yy);
-        const txt = mark + ' ' + v.name + ', მეორედ: ' + df.texts.map(t => (r.vn > 1 ? (t.k + 1) + '. ' : '') + t.text).join('   ');
-        g.font = '600 21px ' + fam; g.fillStyle = ink; g.fillText(txt, X0, bandBot + 8 + (j + 1) * FOOT_L - 8);
+        const mark = '*'.repeat(diffs.indexOf(df) + 1), x = Xr(run, df.t) + 2, yy = n ? b.Y(n.midi) - 10 : b.top + 22;
+        g.fillStyle = LN_COLS[v.ci % 4]; g.font = '700 30px ' + fam; g.fillText(mark, x, yy);   // explained on the last page
       });
       // thin lines between the voices, drawn last so the next voice's background doesn't cover them
       g.strokeStyle = '#8d9aa0'; g.lineWidth = 1.5;
       dividers.forEach(yy => { g.beginPath(); g.moveTo(X0, Math.round(yy) + 0.5); g.lineTo(xEnd, Math.round(yy) + 0.5); g.stroke(); });
       g.strokeStyle = '#5c6a70'; g.lineWidth = 3; g.beginPath(); g.moveTo(X0, bot); g.lineTo(xEnd, bot); g.stroke();   // thicker line under each row
     });
-    const bin = atob(c.toDataURL('image/jpeg', 0.9).split(',')[1]), bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return { jpeg: bytes, w: W, h: H };
+    return c;
   });
+  const lastList = pageRows[pageRows.length - 1], lastR = lastList[lastList.length - 1];
+  const nLast = new Set(lastList.flatMap(r => r.notes)).size;
+  return { canvases: cvs, W, H, used: lastR ? lastR.y + lastR.h : M + HEAD, limit: H - FOOT - footHeight(nLast), hasNotes: nLast > 0 };
 }
 $('linesPdf').addEventListener('click', () => {
   if (!piece || piece.audio) return;
   let pages;
-  try { pages = linesPages(); } catch (e) { expMsg('ხაზების PDF ვერ შეიქმნა: ' + (e && e.message || e), true); return; }
+  try {
+    const L = linesPages();
+    addWords(L.canvases, L.W, L.H, exportNotes(exportPlan()), L.used, L.limit, L.hasNotes);
+    pages = L.canvases.map(canvasJpeg);
+  } catch (e) { expMsg('ხაზების PDF ვერ შეიქმნა: ' + (e && e.message || e), true); return; }
   const name = exportName(), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([pdfFromJpegs(pages, piece.title)], { type: 'application/pdf' }));
   a.download = name + ' (ხაზები).pdf'; document.body.appendChild(a); a.click(); a.remove();
@@ -4499,21 +4823,81 @@ async function pianoPdf() {
     document.body.appendChild(box);
     const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'canvas', autoResize: false, pageFormat: 'A4_P', pageBackgroundColor: '#FFFFFF',
       drawTitle: true, drawSubtitle: false, drawComposer: true, drawPartNames: true, drawPartAbbreviations: false, disableCursor: true, newSystemFromXML: true });
-    await osmd.load(pianoScoreXml());
+    const plan = exportPlan(), notes = exportNotes(plan);
+    await osmd.load(pianoScoreXml(new Set()));
+    const applyRules = () => {
+      // words must not run into each other, even with several verses under one note: the engraver is told to give
+      // every word its full width (the notes spread out to make room) and to keep words inside their bar
+      const rules = osmd.EngravingRules || osmd.rules, set = (k, v) => { if (rules && k in rules) rules[k] = v; };
+      set('HorizontalBetweenLyricsDistance', 1.5);
+      set('BetweenSyllableMinimumDistance', 1.2);
+      set('LyricsXPaddingFactorForLongLyrics', 1.6);
+      set('LyricsXPaddingReductionForLongNotes', 0);
+      set('LyricsXPaddingReductionForLastNoteInMeasure', 0);
+      set('LyricsXPaddingWidthThreshold', 0);
+      set('LyricsUseXPaddingForLastNoteInMeasure', true);
+      set('LyricOverlapAllowedIntoNextMeasure', false);
+      set('MaximumLyricsElongationFactor', 10);       // a bar may grow as wide as its words need (default 2.5 let them collide)
+      set('LyricsYMarginToBottomLine', 1.8);           // words well clear of the notes and stems above them
+      set('LyricsYOffsetToStaffHeight', 1.5);
+      if (notes.length) set('PageBottomMargin', 8 + 5 * notes.length);   // room at the bottom of the page for the * notes
+    };
+    applyRules();
     osmd.zoom = cw / 1100;
     osmd.render();
-    const pages = [];
-    box.querySelectorAll('canvas').forEach(c => {
-      if (!c.width || !c.height) return;
+    // A pause starts a new line only when it comes late in a line (the music after it would be cut off soon):
+    // where, in this first layout, a pause falls in the last 40 % of its line, a new line starts there.
+    const late = new Set();
+    try {
+      const mu = notesUnits(plan, new Set()), mp = osmd.GraphicSheet.MusicPages;
+      const where = {};
+      mp.forEach(pg => pg.MusicSystems.forEach(sys => {
+        const sx = sys.PositionAndShape.AbsolutePosition.x, sw = sys.PositionAndShape.Size.width;
+        sys.GraphicalMeasures.forEach(col => { const gm = col.find(Boolean); const sm = gm && gm.parentSourceMeasure; if (!sm) return;
+          where[sm.measureListIndex] = { x: gm.PositionAndShape.AbsolutePosition.x - sx, w: gm.PositionAndShape.Size.width, sw }; });
+      }));
+      plan.cuts.forEach(c => {
+        const mi = mu.findIndex(u => c > u.t0 - 1e-6 && c < u.t1 - 1e-6);
+        if (mi <= 0 || !where[mi]) return;
+        const u = mu[mi], wm = where[mi], rel = (wm.x + wm.w * (c - u.t0) / (u.t1 - u.t0)) / wm.sw;
+        if (rel >= 0.6) late.add(c.toFixed(3));
+      });
+    } catch (e) { /* the engraver's layout could not be read: no extra new lines */ }
+    if (late.size) {
+      await osmd.load(pianoScoreXml(late));
+      applyRules();
+      osmd.zoom = cw / 1100;
+      osmd.render();
+    }
+    // the page each * is on: the page holding the measure of the marked note
+    const units = notesUnits(plan, late), noteMeasure = plan.diffs.map(df => units.findIndex(u => plan.spans[u.span].block === 0 && df.t >= u.t0 - 1e-6 && df.t < u.t1 - 1e-6));
+    const pageOfMeasure = mi => {
+      try {
+        const mp = osmd.GraphicSheet.MusicPages;
+        for (let p = 0; p < mp.length; p++) for (const sys of mp[p].MusicSystems) for (const col of sys.GraphicalMeasures) for (const gm of col) {
+          const sm = gm && gm.parentSourceMeasure;
+          if (sm && (sm.measureListIndex === mi || sm.MeasureListIndex === mi)) return p;
+        }
+      } catch (e) { /* engraver internals changed: last page */ }
+      return -1;
+    };
+    const canv = [...box.querySelectorAll('canvas')].filter(c => c.width && c.height);
+    const notesOn = canv.map(() => []);
+    notes.forEach((nt, i) => { let p = pageOfMeasure(noteMeasure[i]); if (p < 0 || p >= canv.length) p = canv.length - 1; if (p >= 0) notesOn[p].push(nt); });
+    const cvs = [];
+    let used = 0, limit = 0;
+    canv.forEach((c, ci) => {
       const k = document.createElement('canvas');
       k.width = c.width; k.height = c.height;
       const g = k.getContext('2d');
       g.fillStyle = '#fff'; g.fillRect(0, 0, k.width, k.height); g.drawImage(c, 0, 0);
-      const bin = atob(k.toDataURL('image/jpeg', 0.9).split(',')[1]), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      pages.push({ jpeg: bytes, w: k.width, h: k.height });
+      if (ci === canv.length - 1) { used = inkBottom(k); limit = k.height; }
+      if (notesOn[ci].length) { const fh = footNotes(g, k.width, k.height, notesOn[ci], null, true); footNotes(g, k.width, k.height, notesOn[ci]); if (ci === canv.length - 1) limit = k.height - fh - 80 * k.width / 1754; }
+      cvs.push(k);
     });
-    if (!pages.length) throw new Error('გვერდები ვერ დაიხატა');
+    if (!cvs.length) throw new Error('გვერდები ვერ დაიხატა');
+    addWords(cvs, cvs[0].width, cvs[0].height, notes, used, limit, notesOn[canv.length - 1].length > 0);
+    const pages = cvs.map(canvasJpeg);
     const name = exportName(), a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([pdfFromJpegs(pages, piece.title)], { type: 'application/pdf' }));
     a.download = name + ' (ნოტები).pdf'; document.body.appendChild(a); a.click(); a.remove();
