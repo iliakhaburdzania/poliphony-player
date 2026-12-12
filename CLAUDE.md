@@ -187,3 +187,8 @@ Plain JavaScript, no frameworks. Colours are CSS variables on `:root` with dark-
 
 ## Words at the end of the PDFs (12 Dec 11:15)
 - `addWords(canvases, W, H, notes, used, limit, hasNotes)` replaces textPages: puts title + words under the music on the last page when they fit (1 or 2 columns), else new page(s). Words text bigger (40px at A4 1754 wide). linesPages now returns {canvases, used, limit, hasNotes}; notes PDF finds where the music ends with `inkBottom()` (pixel scan). `canvasJpeg(c)` converts.
+
+## Notes PDF layout fixes (12 Dec 13:55, verified in headless Chrome with OSMD 1.9)
+- Each layout pass uses a fresh OSMD instance (`engrave(xml)`).
+- Late-pause breaks: OSMD reserves the next line's clef/key width before a forced break, which pushed the bar before onto its own line; the bars sharing the line with the pause get osmdWidthFactor 0.9→0.7 (measure attribute) until they stay together.
+- Big gaps between staves came from OSMD's pixel batch skyline (5+ bars): SkyBottomLineBatchMinMeasures=1e9, AlwaysSetPreferredSkyBottomLineBackendAutomatically=false.

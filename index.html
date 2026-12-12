@@ -3896,7 +3896,7 @@ $('keyForget').addEventListener('click', () => {
 // index.html?studio) is the full app: reading scores, the transcription, editing mode and projects.
 // The library is songs.json next to this page ({ songs: [score, …] }); no song is built into this file.
 var STUDIO = /[?&]studio\b/.test(location.search);
-const BUILD = '12 Dec 2026, 11:15';   // shown in the header, to see which version a browser has
+const BUILD = '12 Dec 2026, 13:55';   // shown in the header, to see which version a browser has
 document.body.classList.toggle('studio', STUDIO);
 $('appName').textContent = (STUDIO ? 'პოლიფონიის სტუდია' : 'პოლიფონიის ფლეიერი') + ' \u00B7 ვერსია ' + BUILD;
 if (STUDIO) document.title = 'პოლიფონიის სტუდია';
@@ -4243,8 +4243,9 @@ function notesUnits(X, breakSet) {
   });
   return out;
 }
-function pianoScoreXml(breakSet) {
+function pianoScoreXml(breakSet, shrink) {
   breakSet = breakSet || new Set();
+  shrink = shrink || [];                             // [{ a, b, f }]: measures starting in [a, b) are laid out f times as wide
   const P = piece, fifths = mxKey(), names = fifths < 0 ? MX_FLAT : MX_SHARP;
   const X = exportPlan(), { spans, VN, diffs } = X, units = notesUnits(X, breakSet);
   const keyAlter = {};                             // what the key signature does to each letter
@@ -4326,7 +4327,8 @@ function pianoScoreXml(breakSet) {
       const whole = Math.abs(full - Math.round(full)) < 1e-3, time = whole ? Math.round(full) + '/4' : Math.round(full * 2) + '/8';
       const newSys = mi > 0 && ((joinsPrev && breakSet.has(u.t0.toFixed(3))) || spans[prev.span].block !== sp.block);
       const firstOfSpan = !prev || prev.span !== u.span, lastOfSpan = !next || next.span !== u.span;
-      xml += '  <measure number="' + (mi + 1) + '"' + (len < full - 1e-6 ? ' implicit="yes"' : '') + '>\n' + (newSys ? '   <print new-system="yes"/>\n' : '');
+      const sh = shrink.find(z => u.t0 >= z.a - 1e-6 && u.t0 < z.b - 1e-6);
+      xml += '  <measure number="' + (mi + 1) + '"' + (len < full - 1e-6 ? ' implicit="yes"' : '') + (sh ? ' osmdWidthFactor="' + sh.f + '"' : '') + '>\n' + (newSys ? '   <print new-system="yes"/>\n' : '');
       if (firstOfSpan && sp.rep) xml += '   <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>\n';
       if (mi === 0 || time !== lastTime) {
         xml += '   <attributes>' + (mi === 0 ? '<divisions>' + MX_DIV + '</divisions><key><fifths>' + fifths + '</fifths></key>' : '')
@@ -4818,13 +4820,21 @@ async function pianoPdf() {
     // the engraver lays a page out by the width of the box it draws into (1100 px = a normal note size on A4);
     // the box is sized so that, with this screen's pixel density, the page comes out about 2200 px wide
     const dpr = window.devicePixelRatio || 1, cw = Math.round(2200 / dpr);
-    box = document.createElement('div');
-    box.style.cssText = 'position:fixed;left:-30000px;top:0;width:' + cw + 'px;background:#fff';
-    document.body.appendChild(box);
-    const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'canvas', autoResize: false, pageFormat: 'A4_P', pageBackgroundColor: '#FFFFFF',
-      drawTitle: true, drawSubtitle: false, drawComposer: true, drawPartNames: true, drawPartAbbreviations: false, disableCursor: true, newSystemFromXML: true });
+    // a fresh engraver for every layout (loading a second score into the same one leaves big gaps between staves)
+    let osmd = null;
+    const engrave = async xml => {
+      if (box) box.remove();
+      box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:-30000px;top:0;width:' + cw + 'px;background:#fff';
+      document.body.appendChild(box);
+      osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'canvas', autoResize: false, pageFormat: 'A4_P', pageBackgroundColor: '#FFFFFF',
+        drawTitle: true, drawSubtitle: false, drawComposer: true, drawPartNames: true, drawPartAbbreviations: false, disableCursor: true, newSystemFromXML: true });
+      await osmd.load(xml);
+      applyRules();
+      osmd.zoom = cw / 1100;
+      osmd.render();
+    };
     const plan = exportPlan(), notes = exportNotes(plan);
-    await osmd.load(pianoScoreXml(new Set()));
     const applyRules = () => {
       // words must not run into each other, even with several verses under one note: the engraver is told to give
       // every word its full width (the notes spread out to make room) and to keep words inside their bar
@@ -4840,34 +4850,43 @@ async function pianoPdf() {
       set('MaximumLyricsElongationFactor', 10);       // a bar may grow as wide as its words need (default 2.5 let them collide)
       set('LyricsYMarginToBottomLine', 1.8);           // words well clear of the notes and stems above them
       set('LyricsYOffsetToStaffHeight', 1.5);
+      // the engraver's batch outline calculation (from pixels, for 5+ bars at once) sometimes gives a staff the outline of
+      // the words under another one, leaving a big gap between staves: work it out bar by bar instead
+      set('SkyBottomLineBatchMinMeasures', 1e9);
+      set('AlwaysSetPreferredSkyBottomLineBackendAutomatically', false);
       if (notes.length) set('PageBottomMargin', 8 + 5 * notes.length);   // room at the bottom of the page for the * notes
     };
-    applyRules();
-    osmd.zoom = cw / 1100;
-    osmd.render();
+    await engrave(pianoScoreXml(new Set()));
     // A pause starts a new line only when it comes late in a line (the music after it would be cut off soon):
     // where, in this first layout, a pause falls in the last 40 % of its line, a new line starts there.
-    const late = new Set();
+    const late = new Set(), shrink = [];
+    // the measures of each line: [[measureListIndex, ...], ...]
+    const systems = () => { const out = []; osmd.GraphicSheet.MusicPages.forEach(pg => pg.MusicSystems.forEach(sys => out.push(sys.GraphicalMeasures.map(col => { const gm = col.find(Boolean); return gm ? gm.parentSourceMeasure.measureListIndex : -1; })))); return out; };
     try {
       const mu = notesUnits(plan, new Set()), mp = osmd.GraphicSheet.MusicPages;
       const where = {};
       mp.forEach(pg => pg.MusicSystems.forEach(sys => {
         const sx = sys.PositionAndShape.AbsolutePosition.x, sw = sys.PositionAndShape.Size.width;
+        const first = sys.GraphicalMeasures.map(col => col.find(Boolean)).find(Boolean);
         sys.GraphicalMeasures.forEach(col => { const gm = col.find(Boolean); const sm = gm && gm.parentSourceMeasure; if (!sm) return;
-          where[sm.measureListIndex] = { x: gm.PositionAndShape.AbsolutePosition.x - sx, w: gm.PositionAndShape.Size.width, sw }; });
+          where[sm.measureListIndex] = { x: gm.PositionAndShape.AbsolutePosition.x - sx, w: gm.PositionAndShape.Size.width, sw, start: first.parentSourceMeasure.measureListIndex }; });
       }));
       plan.cuts.forEach(c => {
         const mi = mu.findIndex(u => c > u.t0 - 1e-6 && c < u.t1 - 1e-6);
         if (mi <= 0 || !where[mi]) return;
         const u = mu[mi], wm = where[mi], rel = (wm.x + wm.w * (c - u.t0) / (u.t1 - u.t0)) / wm.sw;
-        if (rel >= 0.6) late.add(c.toFixed(3));
+        if (rel >= 0.6) { late.add(c.toFixed(3)); shrink.push({ a: mu[wm.start].t0, b: c, f: 1 }); }
       });
     } catch (e) { /* the engraver's layout could not be read: no extra new lines */ }
-    if (late.size) {
-      await osmd.load(pianoScoreXml(late));
-      applyRules();
-      osmd.zoom = cw / 1100;
-      osmd.render();
+    // Before a forced new line the engraver keeps room for the next line's clef and key, so the bar before the break
+    // can fall onto a line of its own; the bars that shared the line with the pause are then made a little narrower
+    // for the layout (each line is stretched to the full width anyway) until they stay together.
+    for (let f = 1; late.size && f >= 0.7; f -= 0.1) {
+      shrink.forEach(z => { z.f = +f.toFixed(2); });
+      await engrave(pianoScoreXml(late, f < 1 ? shrink : []));
+      const mu2 = notesUnits(plan, late), sy = systems();
+      const torn = shrink.some(z => { const i0 = mu2.findIndex(u => Math.abs(u.t0 - z.a) < 1e-6); return i0 >= 0 && !sy.some(line => line[0] === i0 && line.length && Math.abs(mu2[line[line.length - 1]].t1 - z.b) < 1e-6); });
+      if (!torn) break;
     }
     // the page each * is on: the page holding the measure of the marked note
     const units = notesUnits(plan, late), noteMeasure = plan.diffs.map(df => units.findIndex(u => plan.spans[u.span].block === 0 && df.t >= u.t0 - 1e-6 && df.t < u.t1 - 1e-6));
